@@ -1,0 +1,2627 @@
+
+========================================================================================
+FILE: .devcontainer/Dockerfile
+========================================================================================
+FROM debian:trixie
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Keep the image small; the project build tools are installed by the
+# idempotent cloud setup script after the Codespace is created.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl git sudo \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash --uid 1000 codespace \
+    && printf 'codespace ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/codespace \
+    && chmod 0440 /etc/sudoers.d/codespace
+
+USER codespace
+
+
+========================================================================================
+FILE: .devcontainer/devcontainer.json
+========================================================================================
+{
+  "name": "MIRAOS Cloud Build (Debian 13)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "codespace",
+  "updateRemoteUserUID": true,
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb",
+    "storage": "64gb"
+  },
+  "postCreateCommand": "bash scripts/cloud-setup-codespaces.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer"
+      ]
+    }
+  }
+}
+
+
+========================================================================================
+FILE: .gitignore
+========================================================================================
+/target/
+/.build/
+/cache/
+/chroot/
+/binary/
+/dist/
+*.iso
+*.iso.sha256
+__pycache__/
+*.py[cod]
+
+
+========================================================================================
+FILE: BUILD_STATUS.md
+========================================================================================
+# MIRAOS 0.4.2 build status
+
+## Implemented in source
+- Added the custom **Mirape** desktop shell: desktop surface, app shortcuts, bottom panel, app search/launcher, status and settings window.
+- Removed XFCE packages, XFCE LightDM session selection, XFCE user defaults and XFCE terminal launch references.
+- Added a dedicated LightDM session named `mirape` and a custom Openbox theme/configuration. Openbox is only the X11 window manager backend; Mirape draws the desktop UI.
+- Added dynamic discovery of installed XDG `.desktop` launchers, including per-user and system Flatpak exports, in the searchable app launcher.
+- Added keyboard shortcuts: Super+Space launcher, Super+E file manager, Super+Enter terminal, Alt+Tab window switching and Alt+F4 close.
+- Kept the Rust app store/browser/AI utilities, Flatpak store integration, Distrobox compatibility helper and first-run prompts.
+- Updated ISO packaging to install Mirape sources, session launcher, theme and configuration.
+- No QEMU build or test step.
+
+## Boot-path review and fixes in 0.4.2 source
+- Corrected the live-build option names to `--binary-image` and `--bootloaders` for a BIOS + UEFI hybrid ISO.
+- Explicitly included `user-setup`; live-config now creates the `mira` live account during boot rather than pre-creating it in the immutable chroot.
+- Added the live-config default group configuration and fixed subordinate UID/GID ranges for rootless Podman/Distrobox.
+- Added startup preflight and per-user session logging for Mirape/Openbox.
+- Added an explicit systemd ordering drop-in so LightDM starts only after live-config has created the live user.
+- Added the live-config `noroot` option after discovering its default sudo and PolicyKit privilege grants for live users; the MIRAOS live account no longer receives automatic administrator access. The AI first-run text now explains that installing Ollama needs separate administrator setup.
+- Fixed a Mirape desktop hit-area tagging bug and added a regression assertion; the launcher now shows an empty-search message.
+- Added persistent Mirape accent-color settings and safer error handling for external settings tools.
+- Added explicit Debian packages for console keyboard layouts, PulseAudio-compatible PipeWire output and `xdg-open` integration.
+- Added `scripts/check-boot.sh` and strengthened ISO verification to require BIOS and UEFI El Torito entries.
+
+## Static checks completed
+- Python syntax compilation and AST parse passed for `mirape/mirape-shell.py`.
+- Shell syntax checks passed for build, session and helper scripts.
+- Boot preflight is now run automatically before the ISO build stage.
+- Openbox XML and LightDM session desktop entry parsed successfully.
+- Confirmed the live package list contains no XFCE packages and LightDM selects `mirape`.
+- Ran a Tk/Xvfb smoke test covering shell startup, app launcher, installed desktop-app discovery/launch, settings and power menu.
+- Cargo manifests parsed successfully.
+
+## Not yet verified
+- Rust compilation and Rust unit tests: Cargo is not installed in the authoring environment.
+- Live-build / ISO creation (the current authoring environment has no `lb`, `xorriso` or `debootstrap`).
+- Real Xorg + LightDM + Mirape session startup.
+- Keyboard/mouse behavior, app launchers, network indicator and settings tools on physical hardware.
+- Actual memory/CPU use and graphical performance.
+
+## Technical boundaries
+MIRAOS uses Debian's Linux kernel, systemd, Xorg, Openbox, Firefox ESR, Flatpak and Distrobox. Mirape is the custom desktop shell, but is not a new kernel or a standalone Wayland compositor. MIRA Browser uses Firefox ESR as its web engine. Flatpak is the preferred sandbox for untrusted GUI applications; Distrobox is a compatibility environment, not an equivalent security boundary. Ollama is not bundled.
+
+
+## Cloud build preparation
+- Added a Debian 13 GitHub Codespaces devcontainer requesting 4 CPU, 16 GB RAM and 64 GB storage.
+- Added an idempotent dependency installer for Rust 1.85+, Debian Live build tools, Python/Tk and Xvfb.
+- Added a preflight that checks amd64, required commands, 28 GiB free space and actual temporary-mount capability before an expensive ISO build.
+- Added a single cloud build entry point that runs existing Rust/Mirape/boot tests, builds the ISO and verifies BIOS/UEFI El Torito metadata.
+- Documented quota, private-repository, cost and container-capability limitations in docs/CLOUD_CODESPACES_AR.md.
+- No cloud machine has been created, no repository has been published, no paid service has been activated, and no ISO has been built in the cloud. These require the user's GitHub connection/account action and the Codespaces capability check.
+
+
+========================================================================================
+FILE: Cargo.lock
+========================================================================================
+# This file is automatically @generated by Cargo.
+# It is not intended for manual editing.
+version = 4
+
+[[package]]
+name = "core-os"
+version = "0.4.2"
+
+[[package]]
+name = "mira-ai"
+version = "0.4.2"
+
+[[package]]
+name = "mira-browser"
+version = "0.4.2"
+
+[[package]]
+name = "mira-store"
+version = "0.4.2"
+
+[[package]]
+name = "pkg-manager"
+version = "0.4.2"
+
+[[package]]
+name = "ui-compositor"
+version = "0.4.2"
+
+
+========================================================================================
+FILE: Cargo.toml
+========================================================================================
+[workspace]
+members = ["core-os", "ui-compositor", "pkg-manager", "mira-store", "mira-browser", "mira-ai"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+version = "0.4.2"
+
+
+========================================================================================
+FILE: README.md
+========================================================================================
+# MIRAOS 0.4.2 — نظام سطح مكتب Linux بواجهة Mirape
+
+**MIRAOS** توزيعة Linux مبنية على Debian 13 (trixie)، وتستخدم واجهة سطح مكتب خاصة بالمشروع اسمها **Mirape**. لم تعد جلسة XFCE جزءًا من النظام. لا تستخدم عملية البناء أو الاختبار QEMU؛ طريقة التجربة المقصودة هي الإقلاع من USB على جهاز فعلي.
+
+> **الشفافية التقنية:** Mirape هي واجهة سطح المكتب التي نطوّرها: سطح المكتب، الاختصارات، لوحة النظام، قائمة التطبيقات، البحث، ومركز إعدادات Mirape. يستخدم النظام **Openbox كمدير نوافذ خلفي فقط** لإدارة نوافذ البرامج التقليدية؛ لا نعيد استخدام واجهة XFCE ولا حزمها. ما زال النظام يعتمد Linux kernel وsystemd وudev وXorg من Debian. المتصفح يحمل هوية MIRA ويستخدم Firefox ESR كمحرك ويب؛ كتابة محرك HTML/CSS/JavaScript من الصفر مشروع مستقل ضخم.
+
+## واجهة Mirape
+
+- سطح مكتب مخصص بخلفية هندسية داكنة وبطاقات اختصارات.
+- شريط سفلي خاص بالمشروع مع مشغّل Mirape، اختصارات للملفات والمتصفح والمتجر والإعدادات، والوقت وحالة الشبكة.
+- قائمة تطبيقات قابلة للبحث، ويمكن فتحها بزر Super + Space أو بالنقر على زر Mirape. تقرأ أيضًا مشغلات `.desktop` المثبّتة، بما فيها مشغلات Flatpak، وتعرضها تلقائيًا.
+- نافذة إعدادات Mirape توفر أزرارًا لأدوات إعداد الشاشة والشبكة والصوت مع خيارات ألوان الواجهة، وتحفظ لون التمييز في حساب المستخدم بعد إعادة التشغيل.
+- اختصارات لوحة المفاتيح: `Super + Space` لفتح قائمة التطبيقات، `Super + E` للملفات، `Super + Enter` للطرفية، `Alt + Tab` للتبديل بين النوافذ، و`Alt + F4` لإغلاق النافذة.
+- الواجهة مكتوبة ببايثون/Tkinter لتكون خفيفة نسبيًا وسهلة التطوير. Openbox مسؤول عن إدارة نوافذ التطبيقات فقط، وليس عن رسم سطح مكتب Mirape.
+
+## مكونات MIRAOS
+
+- **Mirape:** سطح المكتب واللوحة وقائمة التطبيقات والإعدادات الخاصة بنا.
+- **MIRA Store (`mira-store`):** برنامج Rust بلا مكتبات خارجية، يزامن فهرس التطبيقات الحقيقي من Flathub ويعرض البحث والمعلومات والتثبيت والإزالة. لا توجد قائمة وهمية ثابتة من 1000 تطبيق؛ عدد النتائج هو العدد الذي يقدمه المستودع وقت المزامنة، ويمكن أن يتجاوز 1000.
+- **عزل التطبيقات:** Flatpak هو المسار الافتراضي؛ يمنح التطبيقات صلاحيات sandbox وبيانات تطبيق مستقلة. لا يعني ذلك أن لكل تطبيق خادم مستودع منفصلًا: التطبيقات تأتي من مستودع موثوق مشترك مع هوية App ID مستقلة.
+- **MIRA Compatibility (`mira-compat`):** ينشئ حاوية Distrobox منفصلة لكل تطبيق/معرّف مع HOME منفصل ومجلد حزم مركّب للقراءة فقط، ويدعم قواعد Debian أو Fedora أو Arch. Distrobox أداة توافق متكاملة مع سطح المكتب وليست حدًا أمنيًا مماثلًا لـFlatpak؛ استخدم Flatpak للتطبيقات التي تحتاج عزلًا أقوى. لا يمكن ضمان تشغيل كل برنامج؛ بعض البرامج تتطلب تعريفات أو مكتبات أو معمارية غير متوفرة.
+- **MIRA Browser (`mira-browser`):** مشغل Rust بملف تعريف مستقل وصفحة بداية MIRA، ويستخدم Firefox ESR كمحرك ويب.
+- **MIRA AI (`mira-ai`):** مساعد محلي اختياري يعتمد Ollama. النموذج الافتراضي المقترح `qwen2.5:0.5b`. لا يتم تثبيت المحرك أو تنزيل النموذج دون موافقة المستخدم. التشغيل المحلي مجاني بعد تنزيل النموذج، لكنه يستهلك RAM ومساحة وCPU.
+- **`core-os`, `pkg-manager`, `ui-compositor`:** أدوات Rust تجريبية/إدارية محفوظة داخل المشروع؛ `ui-compositor` القديم ليس واجهة Mirape الافتراضية. systemd هو PID 1، وdpkg/apt يظلان مسؤولي حزم النظام، وFlatpak مسؤول تطبيقات المتجر.
+
+## بناء ISO على جهاز البناء
+
+المتطلبات: Debian/Parrot OS x86_64، اتصال إنترنت، مساحة فارغة 25–35 GB، ويفضل 8 GB RAM أثناء بناء ISO. يحتاج Rust/Cargo 1.85+.
+
+```bash
+sudo apt update
+sudo apt install build-essential rustc cargo live-build debootstrap xorriso \
+  grub-pc-bin grub-efi-amd64-bin syslinux-common syslinux-utils isolinux \
+  mtools squashfs-tools cpio rsync dosfstools
+
+chmod +x scripts/*.sh
+./scripts/build-all.sh
+./scripts/build-iso.sh
+scripts/verify-iso.sh
+```
+
+الناتج المتوقع بعد نجاح البناء:
+
+```text
+dist/MIRAOS-0.4.2-amd64.iso
+dist/MIRAOS-0.4.2-amd64.iso.sha256
+```
+
+هذا الأمر لا يشغّل QEMU. بناء ISO ينزّل حزم Debian ويحتاج صلاحيات root في مرحلة live-build. يجب بناء الصورة على جهازك؛ لا ندّعي وجود ISO جاهز أو اختبار إقلاع لم يحدث بعد.
+
+## مسار الإقلاع وتشخيصه
+
+تستخدم الصورة الهجينة مدخل BIOS عبر Syslinux ومدخل UEFI عبر GRUB EFI. يحمّل `live-boot` نظام Debian الحي، ثم يشغّل `live-config` لإنشاء المستخدم `mira` وقت الإقلاع بالمجموعات المحددة في `etc/live/config.conf.d`. يبدأ تخطيط لوحة المفاتيح بالفرنسية والعربية، ويمكن التبديل بينهما بـ Alt+Shift. أُضيف `console-setup` لضمان توفر إعدادات التخطيط، و`pipewire-pulse` لتوافق الصوت مع التطبيقات التقليدية. تضمن قاعدة systemd الإضافية أن تنتهي `live-config.service` قبل بدء LightDM، حتى يكون المستخدم `mira` قد أُنشئ قبل الدخول التلقائي. بعد ذلك يبدأ systemd خدمة LightDM، ويختار LightDM جلسة `mirape` من `usr/share/xsessions/mirape.desktop`. تشغّل الجلسة D-Bus وOpenbox كمدير نوافذ، ثم سطح مكتب Mirape.
+
+للتشخيص، راجع `~/.cache/miraos/logs/mirape-session.log`. ويمكن فحص إعدادات الإقلاع المصدرية بواسطة `scripts/check-boot.sh`. نجاح هذا الفحص لا يعني أن Firmware كل جهاز سيدعم الصورة؛ يجب اختبار USB فعليًا.
+
+## البناء السحابي من المتصفح (GitHub Codespaces)
+
+أُضيف إعداد `.devcontainer` خاص بـDebian 13 وسكربتات `cloud-setup-codespaces.sh` و`cloud-preflight.sh` و`cloud-build.sh`. يطلب إعداد Codespaces آلة 4 CPU و16 GB RAM و64 GB storage، ويثبت Rust 1.85+ وlive-build وأدوات فحص Mirape. راجع `docs/CLOUD_CODESPACES_AR.md` للخطوات وحدود الحصة المجانية.
+
+شغّل `sudo scripts/cloud-preflight.sh` أولًا؛ فهو يتأكد من المساحة ومن قدرة mount المطلوبة لـlive-build قبل أي بناء كبير. بعد نجاحه فقط شغّل `sudo scripts/cloud-build.sh`. لا تضمن Codespaces سماح mount في كل إعداد؛ إن رفضته البيئة فتوقف ولا تحاول تجاوز قيود الحاوية، واستخدم خادم Linux كاملًا بموافقة ولي أمرك إذا كان مدفوعًا. Codespaces يبني ISO ولا يشغّل جلسة MIRAOS الافتراضية ولا يستخدم QEMU.
+
+## التجربة من USB حقيقي
+
+1. انسخ ملفات USB المهمة احتياطيًا؛ كتابة ISO تمسح USB المختار.
+2. اكتب ISO على USB باستخدام Balena Etcher أو أداة موثوقة.
+3. أقلع جهازك من USB واختر Live Session.
+4. لا تثبّت على القرص الداخلي في أول تجربة. اختبر Wi-Fi والصوت والشاشة والنوم أولًا.
+5. سيبدأ معالج أول تشغيل ويسألك عن تفعيل MIRA AI الاختياري ومصدر Flathub.
+
+## استخدام المتجر والبرامج
+
+```bash
+mira-store sync
+mira-store list --limit 100
+mira-store search browser
+mira-store info org.mozilla.firefox
+mira-store install org.mozilla.firefox
+mira-store remove org.mozilla.firefox
+```
+
+التثبيت يتم عبر Flatpak، وليس عبر مدير حزم النظام التجريبي. لا تثبّت ملفات عشوائية من الإنترنت.
+
+## برامج من توزيعات أخرى
+
+```bash
+mira-compat create debian my-deb-app
+mira-compat enter my-deb-app
+mira-compat create fedora my-rpm-app
+mira-compat enter my-rpm-app
+mira-compat create arch my-arch-app
+mira-compat enter my-arch-app
+```
+
+هذه أوامر لإنشاء بيئة توافق منفصلة لكل اسم. تثبيت الحزمة داخل البيئة يتم وفق مدير الحزم الخاص بالتوزيعة. لا تخلط حزم `.deb` و`.rpm` مع ملفات نظام MIRAOS الأساسية.
+
+## MIRA Browser وMIRA AI
+
+```bash
+mira-browser
+mira-browser https://www.mozilla.org
+mira-ai setup qwen2.5:0.5b
+mira-ai chat
+```
+
+Firefox ESR هو محرك العرض والتنفيذ. يتطلب MIRA AI تثبيت Ollama أولًا من https://ollama.com/download، وسيطلب البرنامج الموافقة قبل تنزيل النموذج.
+
+## حدود الإصدار
+
+- لا يوجد محرك نواة مستقل ولا تعريفات أجهزة مكتوبة من الصفر.
+- Mirape واجهة مخصصة، لكنها لا تستبدل Xorg أو Linux kernel. Openbox مدير نوافذ خلفي فقط.
+- لا يمكن ضمان تشغيل أي برنامج من أي توزيعة؛ Flatpak وDistrobox يحسّنان التوافق مع بقاء قيود المعمارية والتعريفات والاعتماديات.
+- عدد التطبيقات ديناميكي من فهرس Flathub، وليس ضمانًا بأن كل تطبيق يعمل على كل جهاز.
+- لا يوجد محرك متصفح جديد؛ Firefox ESR هو المحرك.
+- MIRA AI اختياري، وقد يكون بطيئًا على أجهزة CPU قديمة حتى مع نموذج صغير.
+- يجب اختبار ISO على USB فعلي قبل استخدامه يوميًا. لا توجد نتيجة اختبار عتاد حقيقي مرفقة بهذا الإصدار.
+
+
+========================================================================================
+FILE: assets/mira-browser-home.html
+========================================================================================
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIRA Browser</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,"Noto Sans",sans-serif;background:#08162b;color:#edf5ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 75% 28%,#174d78 0,transparent 38%),linear-gradient(135deg,#071329,#102c4e)}
+main{width:min(850px,90vw);padding:55px 20px;text-align:center}h1{font-size:clamp(3rem,9vw,6rem);letter-spacing:.12em;margin:0}p{color:#b9d3ed;letter-spacing:.12em}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin-top:44px}a{padding:22px 14px;border:1px solid #41658a;border-radius:16px;color:#fff;text-decoration:none;background:#183a5d}a:hover{background:#24537f;border-color:#69c8e8}.foot{margin-top:55px;font-size:.8rem;color:#8da9c6;letter-spacing:.04em}
+</style></head><body><main><h1>MIRA</h1><p>YOUR WEB. YOUR SPACE.</p><div class="links"><a href="https://www.wikipedia.org/">Wikipedia</a><a href="https://www.mozilla.org/">Mozilla</a><a href="https://flathub.org/">Flathub</a><a href="https://www.debian.org/">Debian</a></div><div class="foot">MIRA Browser · Powered by Firefox ESR</div></main></body></html>
+
+
+========================================================================================
+FILE: assets/mira-wallpaper.svg
+========================================================================================
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07142c"/><stop offset=".55" stop-color="#123b68"/><stop offset="1" stop-color="#071a31"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#39c5e8" stop-opacity=".52"/><stop offset="1" stop-color="#39c5e8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ribbon"><stop stop-color="#36d1dc"/><stop offset=".5" stop-color="#5b8def"/><stop offset="1" stop-color="#9b6bdf"/></linearGradient>
+ </defs>
+ <rect width="1920" height="1080" fill="url(#bg)"/><circle cx="1420" cy="440" r="560" fill="url(#glow)"/>
+ <g fill="none" stroke="url(#ribbon)" stroke-width="34" opacity=".78"><path d="M940 760 C1080 180 1420 140 1590 350 S1660 770 1330 850 S890 700 1130 430 S1610 180 1810 460"/><path d="M1040 900 C1190 430 1400 340 1570 460" stroke-width="10" opacity=".55"/></g>
+ <g fill="#fff"><text x="150" y="450" font-family="Inter,DejaVu Sans,sans-serif" font-size="112" font-weight="700" letter-spacing="10">MIRAOS</text><text x="158" y="520" font-family="Inter,DejaVu Sans,sans-serif" font-size="28" letter-spacing="8" fill="#b9d9f5">YOUR SYSTEM. YOUR SPACE.</text></g>
+</svg>
+
+
+========================================================================================
+FILE: assets/mirape/rc.xml
+========================================================================================
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <resistance><strength>10</strength><screen_edge_strength>20</screen_edge_strength></resistance>
+  <focus><focusNew>yes</focusNew><followMouse>no</followMouse><focusLast>yes</focusLast><underMouse>no</underMouse><focusDelay>120</focusDelay><raiseOnFocus>yes</raiseOnFocus></focus>
+  <placement><policy>Smart</policy><center>yes</center><monitor>Mouse</monitor><primaryMonitor>1</primaryMonitor></placement>
+  <theme><name>Mirape</name><titleLayout>NLIMC</titleLayout><keepBorder>yes</keepBorder><animateIconify>no</animateIconify><font place="ActiveWindow"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font><font place="InactiveWindow"><name>DejaVu Sans</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font><font place="MenuHeader"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font><font place="MenuItem"><name>DejaVu Sans</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font><font place="ActiveOnScreenDisplay"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font><font place="InactiveOnScreenDisplay"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font></theme>
+  <desktops><number>1</number><firstdesk>1</firstdesk><names><name>Mirape</name></names><popupTime>0</popupTime></desktops>
+  <resize><drawContents>yes</drawContents><popupShow>Nonpixel</popupShow><popupPosition>Center</popupPosition><popupFixed>no</popupFixed></resize>
+  <dock><position>BottomRight</position><floatingX>0</floatingX><floatingY>0</floatingY><noStrut>yes</noStrut><stacking>Above</stacking><direction>Vertical</direction><autoHide>no</autoHide><hideDelay>300</hideDelay><showDelay>300</showDelay><moveButton>Middle</moveButton></dock>
+  <keyboard>
+    <keybind key="W-space"><action name="Execute"><command>/usr/bin/mirape-launcher</command></action></keybind>
+    <keybind key="W-e"><action name="Execute"><command>pcmanfm</command></action></keybind>
+    <keybind key="W-Return"><action name="Execute"><command>xterm</command></action></keybind>
+    <keybind key="W-r"><action name="Execute"><command>/usr/bin/mirape-launcher</command></action></keybind>
+    <keybind key="A-F4"><action name="Close"/></keybind>
+    <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
+    <keybind key="A-Tab"><action name="NextWindow"><dialog>yes</dialog></action></keybind>
+    <keybind key="C-A-Left"><action name="GoToDesktop"><to>left</to><wrap>yes</wrap></action></keybind>
+    <keybind key="C-A-Right"><action name="GoToDesktop"><to>right</to><wrap>yes</wrap></action></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Frame"><mousebind button="A-Left" action="Drag"><action name="Move"/></mousebind><mousebind button="A-Right" action="Drag"><action name="Resize"/></mousebind></context>
+  </mouse>
+  <applications><application class="*"><decor>yes</decor><focus>yes</focus></application></applications>
+</openbox_config>
+
+
+========================================================================================
+FILE: config/includes.chroot/etc/lightdm/lightdm.conf.d/50-miraos.conf
+========================================================================================
+[Seat:*]
+autologin-user=mira
+autologin-user-timeout=0
+user-session=mirape
+
+
+========================================================================================
+FILE: config/includes.chroot/etc/live/config.conf.d/10-miraos-user-setup.conf
+========================================================================================
+# live-config creates the live account at boot using username=mira.
+# Keep the account unprivileged; Flatpak user installs do not need sudo.
+LIVE_USER_DEFAULT_GROUPS="audio video input plugdev netdev"
+LIVE_USER_FULLNAME="MIRAOS User"
+
+
+========================================================================================
+FILE: config/includes.chroot/etc/systemd/system/lightdm.service.d/10-miraos-live-user.conf
+========================================================================================
+[Unit]
+# live-config creates the 'mira' account during early boot. Ensure LightDM
+# cannot start its autologin greeter before that setup service has completed.
+After=live-config.service
+
+
+========================================================================================
+FILE: config/includes.chroot/usr/share/applications/mira-ai.desktop
+========================================================================================
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MIRA AI
+GenericName=Local AI Assistant
+Comment=Optional free local AI assistant powered by Ollama
+Exec=xterm -T "MIRA AI" -e mira-ai chat
+Icon=preferences-desktop-assistive-technology
+Terminal=false
+Categories=Utility;Education;
+
+
+========================================================================================
+FILE: config/includes.chroot/usr/share/applications/mira-browser.desktop
+========================================================================================
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MIRA Browser
+GenericName=Web Browser
+Comment=Browse the web with the MIRAOS browser profile
+Exec=mira-browser %u
+Icon=web-browser
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+
+
+========================================================================================
+FILE: config/includes.chroot/usr/share/applications/mira-store.desktop
+========================================================================================
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MIRA Store
+GenericName=Software Center
+Comment=Discover and install sandboxed applications
+Exec=/usr/local/bin/mira-store-gui
+Icon=softwarecenter
+Terminal=false
+Categories=System;PackageManager;
+
+
+========================================================================================
+FILE: config/includes.chroot/usr/share/miraos/README.txt
+========================================================================================
+MIRAOS 0.4.2
+==========
+A Debian 13 based Linux desktop with the custom Mirape desktop shell.
+Mirape provides the desktop surface, app launcher/search, bottom panel and settings.
+Openbox is only the X11 window-manager backend for normal application windows;
+XFCE is not installed. Linux kernel, systemd, udev and Xorg come from Debian.
+MIRA Store indexes real Flathub metadata and installs apps through Flatpak.
+MIRA Browser uses Firefox ESR as its web engine. MIRA AI is optional and uses
+Ollama; no model is preinstalled or downloaded without user approval.
+
+Commands:
+  Super+Space        Open Mirape app launcher
+  Super+E            Open Files
+  Super+Enter        Open Terminal
+  mira-store sync | list | search WORDS | info APP_ID | install APP_ID | remove APP_ID
+  mira-browser [URL]
+  mira-ai setup [MODEL] | chat [MODEL]
+  mira-compat create <debian|fedora|arch> <app-id>
+  mira-compat enter <app-id>
+
+Flatpak applications receive per-app sandbox permissions and per-app data.
+Foreign Debian/RPM/Arch applications should be used in separate Distrobox containers
+when possible. Distrobox is not an equivalent security boundary to Flatpak.
+Not every binary from every distribution can run: CPU architecture, kernel APIs,
+graphics, libraries and license restrictions still apply.
+
+
+========================================================================================
+FILE: config/includes.chroot/usr/share/xsessions/mirape.desktop
+========================================================================================
+[Desktop Entry]
+Name=Mirape
+Comment=MIRAOS custom desktop shell
+Exec=/usr/bin/mirape-session
+Type=Application
+DesktopNames=Mirape
+
+
+========================================================================================
+FILE: core-os/Cargo.toml
+========================================================================================
+[package]
+name = "core-os"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+========================================================================================
+FILE: core-os/src/main.rs
+========================================================================================
+use std::collections::HashMap;
+use std::env;
+use std::ffi::CString;
+use std::fs;
+use std::io;
+use std::os::raw::{c_char, c_int};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+#[cfg(target_os = "linux")]
+mod unix {
+    use super::*;
+    pub const SIGTERM: c_int = 15;
+    pub const SIGINT: c_int = 2;
+    pub const SIGCHLD: c_int = 17;
+    pub const SIGKILL: c_int = 9;
+    pub const WNOHANG: c_int = 1;
+    extern "C" {
+        pub fn fork() -> c_int;
+        pub fn execvp(file: *const c_char, argv: *const *const c_char) -> c_int;
+        pub fn chdir(path: *const c_char) -> c_int;
+        pub fn setenv(name: *const c_char, value: *const c_char, overwrite: c_int) -> c_int;
+        pub fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
+        pub fn kill(pid: c_int, sig: c_int) -> c_int;
+        pub fn _exit(status: c_int) -> !;
+        pub fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
+        pub fn getpid() -> c_int;
+        pub fn prctl(option: c_int, ...) -> c_int;
+    }
+}
+
+static STOP: AtomicBool = AtomicBool::new(false);
+static CHILD: AtomicBool = AtomicBool::new(false);
+extern "C" fn signal_handler(sig: c_int) {
+    if sig == unix::SIGCHLD { CHILD.store(true, Ordering::SeqCst); }
+    else { STOP.store(true, Ordering::SeqCst); }
+}
+
+#[derive(Clone, Debug)]
+enum RestartPolicy { Never, Always, OnFailure }
+#[derive(Clone, Debug)]
+struct Service {
+    name: String, command: String, args: Vec<String>, working_dir: PathBuf,
+    env: Vec<(String, String)>, restart: RestartPolicy, max_restarts: u32, backoff_ms: u64,
+}
+#[derive(Debug)]
+struct Running { pid: i32, restarts: u32, next_start: Instant, last_status: Option<i32> }
+
+fn parse_services(src: &str) -> Result<Vec<Service>, String> {
+    let mut services = Vec::new();
+    let mut current: Option<HashMap<String, String>> = None;
+    let finish = |map: HashMap<String, String>, services: &mut Vec<Service>| -> Result<(), String> {
+        let name = map.get("name").cloned().ok_or("service missing name")?;
+        let command = map.get("command").cloned().ok_or_else(|| format!("{name}: missing command"))?;
+        let args = map.get("args").map(|s| s.split_whitespace().map(str::to_owned).collect()).unwrap_or_default();
+        let working_dir = PathBuf::from(map.get("working_dir").map(String::as_str).unwrap_or("/"));
+        let mut vars = Vec::new();
+        if let Some(raw) = map.get("env") {
+            for pair in raw.split(';').filter(|s| !s.trim().is_empty()) {
+                let (k,v) = pair.split_once('=').ok_or_else(|| format!("{name}: invalid env pair {pair}"))?;
+                if k.is_empty() || k.contains('=') { return Err(format!("{name}: invalid environment key")); }
+                vars.push((k.to_owned(), v.to_owned()));
+            }
+        }
+        let restart = match map.get("restart_policy").map(String::as_str).unwrap_or("on-failure") {
+            "never" => RestartPolicy::Never, "always" => RestartPolicy::Always,
+            "on-failure" => RestartPolicy::OnFailure, other => return Err(format!("{name}: invalid restart_policy {other}")),
+        };
+        let max_restarts = map.get("max_restarts").map(|v| v.parse()).transpose().map_err(|_| format!("{name}: invalid max_restarts"))?.unwrap_or(5);
+        let backoff_ms = map.get("backoff_ms").map(|v| v.parse()).transpose().map_err(|_| format!("{name}: invalid backoff_ms"))?.unwrap_or(500);
+        services.push(Service { name, command, args, working_dir, env: vars, restart, max_restarts, backoff_ms });
+        Ok(())
+    };
+    for (line_no, line) in src.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') { continue; }
+        if line.starts_with('[') && line.ends_with(']') {
+            if let Some(old) = current.take() { finish(old, &mut services)?; }
+            current = Some(HashMap::from([("name".to_string(), line[1..line.len()-1].trim().to_string())]));
+        } else {
+            let map = current.as_mut().ok_or_else(|| format!("line {}: property before section", line_no+1))?;
+            let (k,v) = line.split_once('=').ok_or_else(|| format!("line {}: expected key=value", line_no+1))?;
+            map.insert(k.trim().to_owned(), v.trim().to_owned());
+        }
+    }
+    if let Some(old) = current { finish(old, &mut services)?; }
+    let mut names = std::collections::HashSet::new();
+    for s in &services { if !names.insert(s.name.clone()) { return Err(format!("duplicate service {}", s.name)); } }
+    Ok(services)
+}
+
+#[cfg(target_os = "linux")]
+fn spawn(s: &Service) -> io::Result<i32> {
+    use unix::*;
+    let cmd = CString::new(s.command.as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput,"NUL in command"))?;
+    let mut strings = Vec::new();
+    strings.push(cmd.clone());
+    for a in &s.args { strings.push(CString::new(a.as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput,"NUL in argument"))?); }
+    let mut argv: Vec<*const c_char> = strings.iter().map(|x| x.as_ptr()).collect(); argv.push(std::ptr::null());
+    let cwd = CString::new(s.working_dir.as_os_str().as_encoded_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput,"NUL in working directory"))?;
+    let envs: Vec<(CString,CString)> = s.env.iter().map(|(k,v)| Ok((CString::new(k.as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput,"NUL in env key"))?, CString::new(v.as_bytes()).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput,"NUL in env value"))?))).collect::<io::Result<_>>()?;
+    let pid = unsafe { fork() };
+    if pid < 0 { return Err(io::Error::last_os_error()); }
+    if pid == 0 {
+        unsafe {
+            if chdir(cwd.as_ptr()) != 0 { _exit(126); }
+            for (k,v) in &envs { if setenv(k.as_ptr(),v.as_ptr(),1) != 0 { _exit(126); } }
+            execvp(cmd.as_ptr(), argv.as_ptr());
+            _exit(127);
+        }
+    }
+    Ok(pid)
+}
+
+#[cfg(target_os = "linux")]
+fn reap(running: &mut HashMap<String, Running>, services: &[Service]) {
+    use unix::*;
+    loop {
+        let mut status = 0;
+        let pid = unsafe { waitpid(-1, &mut status, WNOHANG) };
+        if pid <= 0 { break; }
+        let code = if status & 0x7f == 0 { (status >> 8) & 0xff } else { 128 + (status & 0x7f) };
+        if let Some((name, _)) = running.iter().find(|(_, r)| r.pid == pid).map(|(n,r)|(n.clone(),r.pid)) {
+            if let Some(r) = running.get_mut(&name) { r.last_status = Some(code); r.pid = 0; if let Some(service)=services.iter().find(|s|s.name==name) { let shift=r.restarts.min(16); let delay=service.backoff_ms.saturating_mul(1u64 << shift); r.next_start=Instant::now()+Duration::from_millis(delay); } }
+            println!("core-os: service {name} (pid {pid}) exited with status {code}");
+            let _ = services;
+        } else { println!("core-os: reaped adopted child pid {pid} status {code}"); }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use unix::*;
+    let args: Vec<String> = env::args().collect();
+    if args.iter().any(|a| a == "--help") { println!("core-os [--config FILE] [--check-config]\nConfig format: [service-name] then command=, args=, working_dir=, env=K=V;K2=V2, restart_policy=never|always|on-failure, max_restarts=, backoff_ms="); return Ok(()); }
+    let config = args.windows(2).find(|w| w[0] == "--config").map(|w| w[1].clone()).unwrap_or_else(|| "core-os.conf".into());
+    let services = if PathBuf::from(&config).exists() { parse_services(&fs::read_to_string(&config)?)? } else if args.iter().any(|a| a == "--check-config") { Vec::new() } else { return Err(format!("configuration not found: {config}; use --config FILE").into()); };
+    if args.iter().any(|a| a == "--check-config") { println!("core-os: configuration valid ({} services)", services.len()); return Ok(()); }
+    unsafe { signal(SIGTERM, signal_handler); signal(SIGINT, signal_handler); signal(SIGCHLD, signal_handler); let _ = prctl(36, 1, 0, 0, 0); }
+    println!("core-os: supervisor pid {} starting {} services", unsafe { getpid() }, services.len());
+    let mut running: HashMap<String, Running> = HashMap::new();
+    for s in &services { running.insert(s.name.clone(), Running { pid: 0, restarts: 0, next_start: Instant::now(), last_status: None }); }
+    while !STOP.load(Ordering::SeqCst) {
+        if CHILD.swap(false, Ordering::SeqCst) { reap(&mut running, &services); }
+        for s in &services {
+            let r = running.get_mut(&s.name).expect("registered service");
+            if r.pid == 0 && Instant::now() >= r.next_start {
+                let should = r.last_status.is_none() || match s.restart { RestartPolicy::Never => false, RestartPolicy::Always => true, RestartPolicy::OnFailure => r.last_status != Some(0) };
+                if should && (r.last_status.is_none() || r.restarts < s.max_restarts) {
+                    match spawn(s) {
+                        Ok(pid) => { r.pid = pid; if r.last_status.is_some() { r.restarts += 1; } println!("core-os: started {} pid {pid}", s.name); }
+                        Err(e) => { eprintln!("core-os: failed to start {}: {e}", s.name); r.restarts += 1; }
+                    }
+                    let shift = r.restarts.min(16); let delay = s.backoff_ms.saturating_mul(1u64 << shift);
+                    r.next_start = Instant::now() + Duration::from_millis(delay);
+                }
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    println!("core-os: shutdown requested; sending SIGTERM");
+    let mut order: Vec<(String,i32)> = running.iter().filter(|(_,r)| r.pid > 0).map(|(n,r)|(n.clone(),r.pid)).collect();
+    order.sort_by(|a,b| a.0.cmp(&b.0));
+    for (_,pid) in &order { unsafe { kill(*pid,SIGTERM); } }
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline && running.values().any(|r| r.pid > 0) { reap(&mut running,&services); thread::sleep(Duration::from_millis(50)); }
+    for (_,pid) in &order { if running.values().any(|r| r.pid == *pid) { unsafe { kill(*pid,SIGKILL); } } }
+    let hard_deadline = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < hard_deadline && running.values().any(|r| r.pid > 0) { reap(&mut running,&services); thread::sleep(Duration::from_millis(25)); }
+    reap(&mut running,&services);
+    println!("core-os: shutdown complete");
+    Ok(())
+}
+#[cfg(not(target_os = "linux"))]
+fn main() { eprintln!("core-os requires Linux"); }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_service_restart_and_environment_fields() {
+        let input = "[desktop]\ncommand=/bin/true\nargs=--version\nworking_dir=/tmp\nenv=MODE=test;PATH=/usr/bin\nrestart_policy=always\nmax_restarts=3\nbackoff_ms=250\n";
+        let services = parse_services(input).expect("valid service config");
+        assert_eq!(services.len(), 1);
+        assert_eq!(services[0].name, "desktop");
+        assert_eq!(services[0].args[0].as_str(), "--version");
+        assert_eq!(services[0].env.len(), 2);
+        assert_eq!(services[0].max_restarts, 3);
+        assert_eq!(services[0].backoff_ms, 250);
+        assert_eq!(format!("{:?}", &services[0].restart), "Always");
+    }
+
+    #[test]
+    fn rejects_duplicate_service_names() {
+        let input = "[one]\ncommand=/bin/true\n[one]\ncommand=/bin/true\n";
+        assert!(parse_services(input).is_err());
+    }
+}
+
+
+========================================================================================
+FILE: docs/APP_ISOLATION_AR.md
+========================================================================================
+# عزل التطبيقات والتوافق في MIRAOS
+
+## التطبيقات العادية
+المسار الافتراضي للمتجر هو Flatpak. كل تطبيق له App ID خاص، ومجلد بيانات خاص، وصلاحيات sandbox قابلة للمراجعة. هذا لا يعني أن لكل تطبيق خادم مستودع مستقل؛ Flathub مستودع مركزي موثوق ينشر تطبيقات كثيرة.
+
+لمراجعة صلاحيات تطبيق:
+
+```bash
+flatpak info --show-permissions APP_ID
+flatpak override --user --show APP_ID
+```
+
+## تطبيقات توزيعات أخرى
+أنشئ حاوية منفصلة لكل برنامج عبر Distrobox. يخصص MIRAOS مجلد HOME مستقلًا لكل حاوية ويستخدم مجلدًا مؤقتًا منفصلًا للحزم، لكن Distrobox يظل أداة توافق وتكامل سطح مكتب وليس حدًا أمنيًا مكافئًا لـFlatpak:
+
+```bash
+mira-compat create debian app-one
+mira-compat enter app-one
+```
+
+توجد قواعد Debian وFedora وArch. يجب تثبيت البرنامج داخل الحاوية باستخدام مدير الحزم الملائم. الحاويات تحسّن التوافق لكنها ليست ضمانًا لتشغيل كل تطبيق ولا بديلًا عن تدقيق الأمان.
+
+## الأمان
+- لا تشغّل مثبتات مجهولة بصلاحية root.
+- لا تضف مستودعًا دون التحقق من ناشره ومفتاح توقيعه.
+- راجع أذونات Flatpak قبل منح الوصول إلى ملفاتك أو الكاميرا أو الميكروفون.
+- لا تخلط حزم Debian وRPM في نظام المضيف.
+
+
+========================================================================================
+FILE: docs/BUILDING_AR.md
+========================================================================================
+# دليل بناء MIRAOS 0.4.2 بواجهة Mirape
+
+## المتطلبات
+- Parrot OS أو Debian x86_64.
+- Rust/Cargo 1.85 أو أحدث.
+- اتصال إنترنت ومساحة 25–35 GB.
+- يفضّل 8 GB RAM لبناء الصورة.
+
+```bash
+sudo apt update
+sudo apt install build-essential rustc cargo live-build debootstrap xorriso \
+  grub-pc-bin grub-efi-amd64-bin syslinux-common syslinux-utils isolinux \
+  mtools squashfs-tools cpio rsync dosfstools
+```
+
+## بناء وفحص المكونات
+
+```bash
+./scripts/build-all.sh
+```
+
+يشغّل فحوصات مشروع Rust وملفات Mirape Python وXML والسكربتات، بالإضافة إلى `scripts/check-boot.sh` الذي يفحص خيارات live-build، وإنشاء المستخدم وقت الإقلاع، وربط LightDM بجلسة Mirape. ويمكن تشغيل `scripts/check-mirape.sh` و`bash scripts/check-boot.sh` منفصلين. لا يشغّل محاكيًا.
+
+## بناء ISO
+
+```bash
+./scripts/build-iso.sh
+scripts/verify-iso.sh
+```
+
+الناتج `dist/MIRAOS-0.4.2-amd64.iso`. يحتاج `live-build` إلى تنزيل حزم Debian 13 وإلى صلاحيات root في مرحلة chroot. يجهّز live-build مدخلي BIOS وUEFI، ثم يتحقق السكربت من إعداداته قبل البناء ويفحص فهرس الإقلاع بعد إنتاج ISO. لا يبدأ السكربت بتقسيم أي قرص. فحص الفهرس لا يغني عن تجربة USB على جهاز فعلي.
+
+## واجهة Mirape
+
+Mirape هي جلسة سطح المكتب الافتراضية: سطح المكتب واللوحة وقائمة التطبيقات والبحث والإعدادات من ملفات المشروع. يوفر الإقلاع تخطيطي لوحة مفاتيح فرنسيًا وعربيًا، مع التبديل بينهما عبر Alt+Shift. لا تُضمّن حزم XFCE. يستخدم Openbox كمدير نوافذ لتطبيقات X11 التقليدية، وتستخدم الجلسة Xorg وLightDM.
+
+## إنشاء USB
+
+استخدم أداة موثوقة لكتابة ISO على USB؛ الكتابة تمسح محتويات USB المختار. أقلع الجهاز من USB. ينشئ `live-config` المستخدم `mira` أثناء الإقلاع، ويستخدم `noroot` لمنع منحه صلاحيات sudo وPolicyKit إدارية تلقائيًا، ثم ينفذ ترتيب systemd الإضافي `After=live-config.service` قبل أن يسجل LightDM الدخول تلقائيًا إلى جلسة Mirape. ابدأ بتجربة Live ولا تثبّت على القرص الداخلي قبل اختبار العتاد والنسخ الاحتياطي.
+
+## تشخيص الإقلاع
+
+إذا ظهرت شاشة الدخول بدل Mirape، اختر جلسة **Mirape** من قائمة الجلسات. بعد الدخول، راجع `~/.cache/miraos/logs/mirape-session.log`. إذا لم يظهر LightDM أصلًا، افحص سجل `journalctl -b -u lightdm` من طرفية نصية أو وضع الاسترداد. فحص `scripts/check-boot.sh` يفحص إعدادات المصدر، ولا يستطيع إثبات توافق Firmware أو تعريفات جهازك.
+
+## الحدود التقنية
+
+MIRAOS يستخدم Linux kernel/systemd وXorg من Debian. Mirape واجهة سطح مكتب خاصة بالمشروع وليست نواة أو Wayland compositor مستقلًا بعد. MIRA Store يعتمد Flatpak، وMIRA Browser يستخدم Firefox ESR، وMIRA AI اختياري عبر Ollama.
+
+
+========================================================================================
+FILE: docs/CLOUD_CODESPACES_AR.md
+========================================================================================
+# بناء MIRAOS على خادم سحابي من المتصفح
+
+هذا الإعداد يجهّز المشروع للعمل داخل GitHub Codespaces باستخدام Debian 13. لا تحتاج إلى VirtualBox أو QEMU على حاسوبك، ولا يستخدم مسار البناء أيًا منهما.
+
+## حدود مهمة قبل البدء
+
+- Codespaces بيئة تطوير Linux سحابية تعمل داخل حاوية على آلة افتراضية؛ ليست شاشة جهاز MIRAOS الافتراضي ولا تثبت النظام على حاسوبك.
+- الإعداد المقترح يطلب 4 أنوية وذاكرة 16 GB ومساحة 64 GB حتى تتوفر مساحة مناسبة لبناء صورة Debian Live.
+- الحساب الشخصي المجاني يتضمن حصة Codespaces محدودة؛ الحصة المنشورة هي 120 ساعة أساسية و15 GB-month للتخزين. آلة 4 أنوية تستهلك الحصة الحسابية أسرع من آلة نواتين. راجع صفحة الاستخدام في حسابك قبل الإنشاء.
+- لا تضف وسيلة دفع لتجاوز الحصة. عند انتهاء الحصة المجانية، أوقف العمل وانتظر تجددها أو راجع الأمر مع ولي أمرك قبل أي خدمة مدفوعة.
+- يجب أن يكون المستودع خاصًا ما لم تقرر أنت صراحة نشر المصدر للعامة.
+- يحتاج `live-build` إلى صلاحيات root وعمليات mount. لا تفترض أن كل حاوية Codespaces تسمح بذلك؛ يفحص `cloud-preflight.sh` هذه القدرة أولًا. إن رفضت البيئة mount، أوقف المحاولة واستخدم خادم Linux كاملًا بصلاحيات root بدل محاولة تجاوز حدود الحاوية.
+- بناء ISO وفحص فهرس الإقلاع لا يثبتان أنه سيقلع على كل جهاز. يبقى اختبار USB حقيقي مطلوبًا.
+
+## 1. رفع المصدر إلى GitHub
+
+أنشئ مستودعًا خاصًا باسم `MIRAOS`، ثم ارفع محتويات مجلد `desktop-os` من هذه الحزمة إلى الفرع `main`. لا ترفع مجلد `target` أو ملفات ISO المبنية؛ `.gitignore` يستثنيها.
+
+## 2. إنشاء Codespace
+
+من صفحة المستودع افتح **Code → Codespaces → Create codespace on main**. يقرأ GitHub ملفات `.devcontainer` تلقائيًا، ويعدّ بيئة Debian 13، ثم يثبت أدوات Rust وlive-build والاختبارات الرسومية.
+
+الإعداد يطلب 4 CPU و16 GB RAM و64 GB storage. قد لا تتوفر هذه المواصفات في كل حساب أو منطقة؛ لا تختَر آلة مدفوعة أو تضف وسيلة دفع لمجرد تجاوز ذلك.
+
+## 3. فحص قدرة بيئة السحابة
+
+من Terminal داخل Codespaces نفّذ:
+
+```bash
+sudo scripts/cloud-preflight.sh
+```
+
+يتأكد الفحص من معمارية amd64، وRust 1.85+، وأدوات Debian Live، والمساحة الحرة (28 GiB على الأقل)، وإمكانية تركيب tmpfs مؤقتًا. لا يجري تنزيل نظام الضيف أو إنشاء ISO في هذه المرحلة.
+
+إذا ظهر خطأ عن mount capability، فهذا يعني أن الحاوية لا تملك الامتياز المطلوب لـlive-build. لا تحاول تعطيل حماية Codespaces أو تجاوزها.
+
+## 4. بناء ISO
+
+بعد نجاح الفحص فقط، شغّل:
+
+```bash
+sudo scripts/cloud-build.sh
+```
+
+ينفذ السكربت فحوصات Rust وMirape وBoot، ثم يبني Debian Live ويطلب التحقق من BIOS وUEFI بواسطة xorriso.
+
+الناتج:
+
+```text
+dist/MIRAOS-0.4.2-amd64.iso
+dist/MIRAOS-0.4.2-amd64.iso.sha256
+```
+
+## 5. إنهاء الجلسة
+
+نزّل ملف ISO إلى جهازك من مستعرض الملفات في Codespaces، ثم أوقف Codespace. لا تتركه يعمل بلا حاجة لأنه يستهلك حصة الحساب. احتفظ بنسخة من المصدر والـISO قبل حذف Codespace.
+
+## إذا لم تسمح Codespaces بعملية mount
+
+لا يعني ذلك أن ملفات MIRAOS معطوبة؛ قد تكون حدود الحاوية هي السبب. يلزم عندها خادم Linux افتراضي كامل يدعم root وmount/chroot، بمعمارية amd64 ومساحة حرة لا تقل عن 28–35 GB وذاكرة 8–16 GB. أي خادم مدفوع يحتاج موافقة ولي أمرك ومراجعة التكلفة قبل إنشائه.
+
+## ماذا لا تفعل هذه الخطوات؟
+
+لا تنشئ آلة لاختبار الإقلاع داخل Codespaces، ولا تستخدم QEMU أو VirtualBox. هي بيئة بناء بعيدة لإنتاج ISO فقط. اختبار الإقلاع التالي يكون على USB فعلي أو خدمة اختبار افتراضية منفصلة بعد اختيارها والتحقق من شروطها.
+
+
+========================================================================================
+FILE: docs/USB_BOOT_AR.md
+========================================================================================
+# تشغيل MIRAOS بواجهة Mirape على جهاز حقيقي من USB (دون QEMU)
+
+1. ابنِ الصورة وفق `BUILDING_AR.md`.
+2. تأكد من وجود `dist/MIRAOS-0.4.2-amd64.iso` وشغّل `scripts/verify-iso.sh`.
+3. انسخ ملفات USB احتياطيًا؛ كتابة صورة ISO تمسح محتويات USB.
+4. افتح Balena Etcher، اختر ملف ISO، ثم اختر USB الصحيح واكتب الصورة.
+5. أعد تشغيل الكمبيوتر وافتح قائمة الإقلاع المؤقتة (غالبًا F12 أو F9 أو Esc حسب اللوحة الأم).
+6. اختر USB ثم MIRAOS Live. يفترض أن تبدأ جلسة Mirape تلقائيًا.
+
+بعد الدخول، جرّب فتح قائمة Mirape بزر Super + Space، وتحقق من الملفات والمتصفح والصوت والشبكة. تقرير الأجهزة:
+
+```bash
+mira-hardware-check
+```
+
+## ملاحظة العتاد
+MIRAOS يستخدم Linux kernel وXorg وتعريفات Debian. لا يمكن ضمان عمل Wi-Fi أو الصوت أو الرسوميات دون اختبار الجهاز الفعلي. أداء Mirape والتطبيقات يحتاج تجربة على الجهاز المستهدف.
+
+## إيقاف الجلسة
+استخدم قائمة النظام في Mirape لإيقاف التشغيل، أو سجّل الخروج من قائمة Openbox عند الحاجة. أزل USB بعد إيقاف التشغيل.
+
+
+========================================================================================
+FILE: examples/core-os.conf
+========================================================================================
+# Each section defines one supervised service. args is whitespace-separated.
+[clock-demo]
+command=/usr/bin/sleep
+args=3600
+working_dir=/tmp
+env=DESKTOP_OS_SERVICE=clock-demo
+restart_policy=on-failure
+max_restarts=4
+backoff_ms=250
+
+
+========================================================================================
+FILE: examples/repo/hello/manifest
+========================================================================================
+name=hello
+version=1.0.0
+description=Small example package used to exercise the local package repository.
+depends=
+file=usr/share/miraos/hello.txt|da8980a825d534a051bfd6bfef3ba6fbb1b29d33d5d38db65f8bd4d2b11878d0|payload.txt
+
+
+========================================================================================
+FILE: examples/repo/hello/payload.txt
+========================================================================================
+MIRAOS package demo
+
+
+========================================================================================
+FILE: mira-ai/Cargo.toml
+========================================================================================
+[package]
+name = "mira-ai"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+========================================================================================
+FILE: mira-ai/src/main.rs
+========================================================================================
+//! Optional, free local AI frontend for an already installed Ollama runtime.
+use std::{env, io::{self, Write}, process::{Command, Stdio}};
+const DEFAULT_MODEL:&str="qwen2.5:0.5b";
+fn has_ollama()->bool{Command::new("ollama").arg("--version").output().map(|o|o.status.success()).unwrap_or(false)}
+fn main()->Result<(),Box<dyn std::error::Error>>{
+ let a=env::args().skip(1).collect::<Vec<_>>(); let cmd=a.first().map(String::as_str).unwrap_or("chat");
+ if cmd=="help"||cmd=="--help"{println!("MIRA AI (optional local assistant)\n  mira-ai setup [MODEL]\n  mira-ai chat [MODEL]\nDefault lightweight model: {DEFAULT_MODEL}\nRequires Ollama installed separately. Models are downloaded only after explicit setup.");return Ok(())}
+ if !has_ollama(){eprintln!("MIRA AI is optional and is not installed. Ask an administrator to install Ollama separately, then run: mira-ai setup");std::process::exit(2)}
+ let model=a.get(1).map(String::as_str).unwrap_or(DEFAULT_MODEL);
+ match cmd{"setup"=>{println!("This downloads a free model from the Ollama library. Model downloads may use hundreds of MB of disk and RAM while running.");let mut answer=String::new();print!("Download {model}? [y/N] ");io::stdout().flush()?;io::stdin().read_line(&mut answer)?;if !matches!(answer.trim().to_ascii_lowercase().as_str(),"y"|"yes"){println!("Cancelled; no model downloaded.");return Ok(())}let status=Command::new("ollama").args(["pull",model]).status()?;if !status.success(){return Err("model download failed".into())}println!("Model ready. Run: mira-ai chat {model}");},
+ "chat"=>{let status=Command::new("ollama").args(["run",model]).stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit()).status()?;if !status.success(){return Err("AI session failed".into())}},_=>println!("Unknown command. Try mira-ai help")}
+ Ok(())
+}
+
+
+========================================================================================
+FILE: mira-browser/Cargo.toml
+========================================================================================
+[package]
+name = "mira-browser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+========================================================================================
+FILE: mira-browser/src/main.rs
+========================================================================================
+//! MIRA Browser branded launcher. Firefox ESR supplies the standards-compliant web engine.
+use std::{env, fs, path::PathBuf, process::Command};
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args=env::args().skip(1).collect::<Vec<_>>();
+    if args.iter().any(|a| a == "--help" || a == "-h") { println!("MIRA Browser\nUsage: mira-browser [URL]\nUses Firefox ESR as the standards-compliant browser engine with a separate MIRA profile."); return Ok(()); }
+    let home=env::var_os("HOME").map(PathBuf::from).ok_or("HOME is not set")?;
+    let profile=home.join(".local/share/miraos/browser-profile"); fs::create_dir_all(&profile)?;
+    let binary=["firefox-esr","firefox"].into_iter().find(|b|Command::new(b).arg("--version").output().map(|o|o.status.success()).unwrap_or(false)).ok_or("Firefox ESR is not installed. Install it with: sudo apt install firefox-esr")?;
+    if args.is_empty(){args.push("file:///usr/share/miraos/browser-home.html".into());}
+    let mut cmd=Command::new(binary); cmd.arg("--no-remote").arg("--new-instance").arg("--profile").arg(profile);
+    for arg in args { if arg.starts_with('-') && !arg.starts_with("--url=") { return Err("unsupported option".into()); } cmd.arg(arg); }
+    let status=cmd.status()?; if !status.success(){return Err(format!("browser exited with {status}").into())} Ok(())
+}
+
+
+========================================================================================
+FILE: mira-store/Cargo.toml
+========================================================================================
+[package]
+name = "mira-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mira-store"
+path = "src/main.rs"
+
+
+========================================================================================
+FILE: mira-store/src/main.rs
+========================================================================================
+//! MIRA Store: a small std-only frontend for Flatpak's signed application remotes.
+//! The store indexes real remote metadata; it never fabricates a fixed app count.
+use std::{env, fs, io::{self, Write}, path::PathBuf, process::{Command, Stdio}};
+
+fn run(program: &str, args: &[&str]) -> Result<(), String> {
+    let status = Command::new(program).args(args).stdin(Stdio::null()).status()
+        .map_err(|e| format!("cannot start {program}: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("{program} exited with {status}")) }
+}
+fn output(program: &str, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(program).args(args).output().map_err(|e| format!("cannot start {program}: {e}"))?;
+    if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).trim().to_owned()); }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+fn safe_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 180 && id.split('.').count() >= 2 &&
+    id.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+}
+fn index_path() -> PathBuf {
+    env::var_os("XDG_CACHE_HOME").map(PathBuf::from).unwrap_or_else(|| {
+        env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")).unwrap_or_else(|| PathBuf::from("/tmp"))
+    }).join("miraos/store/flathub.tsv")
+}
+fn ensure_remote() -> Result<(), String> {
+    let remotes = output("flatpak", &["remotes", "--user"])?;
+    if !remotes.lines().any(|l| l.split_whitespace().next() == Some("flathub")) {
+        run("flatpak", &["remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"])?;
+    }
+    Ok(())
+}
+fn sync() -> Result<(), String> {
+    ensure_remote()?;
+    eprintln!("Refreshing the real Flathub application catalogue...");
+    let data = output("flatpak", &["remote-ls", "--user", "--app", "--columns=application,name,description,branch", "flathub"])?;
+    let path = index_path();
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+    let tmp = path.with_extension("tsv.tmp");
+    let mut file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+    let mut count = 0usize;
+    for line in data.lines() {
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() < 2 || !safe_id(cols[0]) { continue; }
+        let clean = |s: &str| s.chars().map(|c| if c == '\t' || c == '\n' || c == '\r' { ' ' } else { c }).collect::<String>();
+        writeln!(file, "{}\t{}\t{}\t{}", cols[0], clean(cols[1]), clean(cols.get(2).copied().unwrap_or("")), clean(cols.get(3).copied().unwrap_or("stable"))).map_err(|e| e.to_string())?;
+        count += 1;
+    }
+    file.sync_all().map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    println!("Indexed {count} real applications from Flathub. Catalogue: {}", path.display());
+    if count < 1000 { println!("The remote currently returned fewer than 1,000 apps; the store will show all entries actually available rather than inventing listings."); }
+    Ok(())
+}
+fn rows() -> Result<Vec<(String,String,String,String)>, String> {
+    let text = fs::read_to_string(index_path()).map_err(|_| "No catalogue yet. Run: mira-store sync".to_string())?;
+    Ok(text.lines().filter_map(|l| { let c: Vec<&str> = l.splitn(4, '\t').collect(); if c.len()==4 {Some((c[0].into(),c[1].into(),c[2].into(),c[3].into()))} else {None} }).collect())
+}
+fn usage() { println!("MIRA Store\n  mira-store sync\n  mira-store list [--limit N]\n  mira-store search WORDS...\n  mira-store info APP_ID\n  mira-store install APP_ID\n  mira-store remove APP_ID\n\nApplications are installed through Flatpak's verified remote and run in Flatpak sandboxes."); }
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let a: Vec<String> = env::args().skip(1).collect();
+    match a.first().map(String::as_str).unwrap_or("help") {
+        "sync" | "update" => sync().map_err(io::Error::other)?,
+        "list" => { let machine = a.iter().any(|x| x == "--machine"); let limit = a.windows(2).find(|x| x[0]=="--limit").and_then(|x|x[1].parse::<usize>().ok()).unwrap_or(100); let all=rows().map_err(io::Error::other)?; for (id,name,_,branch) in all.iter().take(limit) { if machine { println!("{id}\t{name}"); } else { println!("{id}\t{name}\t{branch}"); } } if !machine { println!("Showing {} of {} indexed applications.", all.len().min(limit), all.len()); } },
+        "search" => { let q=a.iter().skip(1).filter(|x|!x.starts_with('-')).cloned().collect::<Vec<_>>().join(" ").to_lowercase(); if q.is_empty(){usage();return Ok(())} let all=rows().map_err(io::Error::other)?; let mut n=0; for (id,name,desc,branch) in all { if format!("{id} {name} {desc}").to_lowercase().contains(&q) {println!("{id}\t{name}\t{branch}\n  {desc}");n+=1;} } println!("{n} result(s)"); },
+        "info" => { let id=a.get(1).ok_or("info requires APP_ID")?; let item=rows().map_err(io::Error::other)?.into_iter().find(|x|x.0==*id).ok_or("app not found in local catalogue")?; println!("ID: {}\nName: {}\nDescription: {}\nBranch: {}\nSource: Flathub (Flatpak)",item.0,item.1,item.2,item.3); },
+        "install" => { let id=a.get(1).ok_or("install requires APP_ID")?; if !safe_id(id){return Err("invalid application ID".into())} let found=rows().map_err(io::Error::other)?.iter().any(|x|x.0==*id); if !found{return Err("app is not in the synced catalogue; run mira-store sync".into())} ensure_remote().map_err(io::Error::other)?; run("flatpak", &["install","--user","--noninteractive","-y","flathub",id]).map_err(io::Error::other)?; println!("Installed {id}. Flatpak applies the app's sandbox permissions and per-app data directory."); },
+        "remove" => { let id=a.get(1).ok_or("remove requires APP_ID")?; if !safe_id(id){return Err("invalid application ID".into())} run("flatpak", &["uninstall","--user","--noninteractive","-y",id]).map_err(io::Error::other)?; println!("Removed {id}. Use 'flatpak uninstall --unused' to review unused runtimes."); },
+        _ => usage(),
+    }
+    Ok(())
+}
+#[cfg(test)] mod tests { use super::*; #[test] fn validates_ids(){assert!(safe_id("org.mozilla.firefox"));assert!(!safe_id("../bad"));assert!(!safe_id("single"));} }
+
+
+========================================================================================
+FILE: mirape/mirape-shell.py
+========================================================================================
+#!/usr/bin/env python3
+"""Mirape: MIRAOS's lightweight, custom desktop shell."""
+from __future__ import annotations
+
+import datetime as _dt
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import tkinter as tk
+from tkinter import messagebox
+
+BG = "#0b1222"
+PANEL = "#111b2e"
+PANEL2 = "#18263e"
+TEXT = "#eff5ff"
+MUTED = "#a8b7ce"
+ACCENT = "#5ce1d0"
+ACCENT2 = "#78a8ff"
+RUNTIME = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR", f"/tmp/mirape-{os.getuid()}"))
+SOCKET = RUNTIME / "mirape-shell.sock"
+
+APPS = [
+    {"id": "files", "name": "Files", "subtitle": "Browse your folders", "icon": "▣", "color": "#4c8fe8", "cmd": ["pcmanfm"]},
+    {"id": "browser", "name": "MIRA Browser", "subtitle": "Explore the web", "icon": "◎", "color": "#22b8a5", "cmd": ["mira-browser"]},
+    {"id": "store", "name": "MIRA Store", "subtitle": "Discover applications", "icon": "◇", "color": "#9b83f5", "cmd": ["mira-store-gui"]},
+    {"id": "ai", "name": "MIRA AI", "subtitle": "Optional local assistant", "icon": "✦", "color": "#d78be8", "cmd": ["xterm", "-T", "MIRA AI", "-e", "mira-ai", "chat"]},
+    {"id": "terminal", "name": "Terminal", "subtitle": "Command line", "icon": ">_", "color": "#72849f", "cmd": ["xterm", "-T", "Terminal"]},
+    {"id": "settings", "name": "Settings", "subtitle": "Personalize Mirape", "icon": "⚙", "color": "#e0a75d", "cmd": None},
+]
+
+
+def _available(command: list[str] | None) -> bool:
+    return bool(command and shutil.which(command[0]))
+
+
+class MirapeShell:
+    def __init__(self) -> None:
+        self.root = tk.Tk(className="Mirape")
+        self.root.title("Mirape Desktop")
+        self.root.configure(bg=BG)
+        self.root.overrideredirect(True)
+        self.sw = self.root.winfo_screenwidth()
+        self.sh = self.root.winfo_screenheight()
+        self.panel_h = 66
+        config_home = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", str(pathlib.Path.home() / ".config")))
+        self.accent_path = config_home / "mirape" / "accent.conf"
+        self.accent = self._load_accent()
+        self.launcher: tk.Toplevel | None = None
+        self.settings: tk.Toplevel | None = None
+        self.search_var: tk.StringVar | None = None
+        self.dynamic_apps: dict[str, dict] = {}
+        self._server: socket.socket | None = None
+        self._socket_path = SOCKET
+        self.canvas = tk.Canvas(self.root, bg=BG, highlightthickness=0, bd=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<Button-1>", self._desktop_click)
+        self.canvas.bind("<Button-3>", lambda _e: self.open_launcher())
+        self.root.bind("<Escape>", lambda _e: self.close_popups())
+        self.root.geometry(f"{self.sw}x{self.sh}+0+0")
+        self.root.after(120, self.root.lower)
+        self._draw_desktop()
+        self._build_panel()
+        self.root.after(300, self._start_ipc)
+        self.root.after(1000, self._tick)
+
+    def _round(self, canvas: tk.Canvas, x1: int, y1: int, x2: int, y2: int,
+               radius: int, fill: str, outline: str = "") -> None:
+        r = max(1, min(radius, (x2-x1)//2, (y2-y1)//2))
+        points = [x1+r,y1, x2-r,y1, x2,y1, x2,y1+r, x2,y2-r, x2,y2,
+                  x2-r,y2, x1+r,y2, x1,y2, x1,y2-r, x1,y1+r, x1,y1]
+        canvas.create_polygon(points, smooth=True, splinesteps=18, fill=fill,
+                              outline=outline, width=1)
+
+    def _draw_desktop(self) -> None:
+        c = self.canvas
+        c.delete("all")
+        h = self.sh - self.panel_h
+        # A light-weight painted gradient, not a video or animated wallpaper.
+        top = (11, 18, 34)
+        bottom = (19, 43, 65)
+        for y in range(0, h, 3):
+            t = y / max(1, h)
+            rgb = tuple(int(top[i] * (1-t) + bottom[i] * t) for i in range(3))
+            c.create_rectangle(0, y, self.sw, y+3, fill="#%02x%02x%02x" % rgb, outline="")
+        # Soft geometric glow on the right.
+        cx, cy = int(self.sw*.78), int(h*.48)
+        for r, col in [(245, "#102c42"), (190, "#123247"), (125, "#153a50"), (70, "#19465a")]:
+            c.create_oval(cx-r, cy-r, cx+r, cy+r, fill=col, outline="")
+        c.create_oval(cx-52, cy-52, cx+52, cy+52, fill="#1c5262", outline="#337b83", width=2)
+        c.create_text(cx, cy, text="M", fill="#b9fff2", font=("DejaVu Sans", 42, "bold"))
+        c.create_text(42, 38, anchor="nw", text="MIRAPE", fill=self.accent,
+                      font=("DejaVu Sans", 23, "bold"))
+        c.create_text(44, 72, anchor="nw", text="A calmer place to get things done.",
+                      fill=MUTED, font=("DejaVu Sans", 10))
+        now = _dt.datetime.now()
+        c.create_text(44, 133, anchor="nw", text=now.strftime("%A, %d %B"),
+                      fill="#dceaff", font=("DejaVu Sans", 12, "bold"))
+        c.create_text(44, 160, anchor="nw", text="Your desktop is ready.",
+                      fill=MUTED, font=("DejaVu Sans", 10))
+        c.create_text(44, 218, anchor="nw", text="PINNED", fill="#8096b6",
+                      font=("DejaVu Sans", 9, "bold"))
+        # App shortcuts arranged in a responsive grid.
+        cols = 3 if self.sw >= 980 else 2
+        card_w, card_h = 190, 116
+        gap_x, gap_y = 16, 14
+        start_x, start_y = 38, 248
+        for i, app in enumerate(APPS):
+            row, col = divmod(i, cols)
+            x = start_x + col * (card_w + gap_x)
+            y = start_y + row * (card_h + gap_y)
+            if x + card_w > self.sw * .62:
+                continue
+            tag = f"app:{app['id']}"
+            first_item = len(c.find_all())
+            self._round(c, x, y, x+card_w, y+card_h, 17, "#14243a", "#263d58")
+            self._round(c, x+15, y+17, x+57, y+59, 12, app["color"])
+            c.create_text(x+36, y+38, text=app["icon"], fill="#ffffff",
+                          font=("DejaVu Sans", 15, "bold"))
+            c.create_text(x+15, y+73, anchor="nw", text=app["name"], fill=TEXT,
+                          font=("DejaVu Sans", 10, "bold"))
+            c.create_text(x+15, y+94, anchor="nw", text=app["subtitle"], fill=MUTED,
+                          font=("DejaVu Sans", 8))
+            # Tag only this card's items; slicing the last N items used to
+            # accidentally tag the previous card's subtitle as well.
+            for item in c.find_all()[first_item:]:
+                c.addtag_withtag(tag, item)
+        # Right-side information card.
+        box_w = min(320, max(240, int(self.sw*.24)))
+        bx = self.sw - box_w - 44
+        by = max(190, int(h*.67)-70)
+        if bx > self.sw*.52:
+            self._round(c, bx, by, bx+box_w, by+142, 18, "#152b40", "#2a465c")
+            c.create_text(bx+20, by+20, anchor="nw", text="MIRAOS", fill=self.accent,
+                          font=("DejaVu Sans", 9, "bold"))
+            c.create_text(bx+20, by+48, anchor="nw", text="Built around Mirape", fill=TEXT,
+                          font=("DejaVu Sans", 13, "bold"))
+            c.create_text(bx+20, by+80, anchor="nw", text="Your apps. Your space. Your control.",
+                          fill=MUTED, font=("DejaVu Sans", 9))
+            c.create_text(bx+20, by+111, anchor="nw", text="Open the app launcher to begin  →",
+                          fill=ACCENT2, font=("DejaVu Sans", 9))
+
+    def _build_panel(self) -> None:
+        self.panel = tk.Toplevel(self.root)
+        self.panel.overrideredirect(True)
+        self.panel.attributes("-topmost", True)
+        self.panel.configure(bg=PANEL)
+        self.panel.geometry(f"{self.sw}x{self.panel_h}+0+{self.sh-self.panel_h}")
+        outer = tk.Frame(self.panel, bg=PANEL, highlightthickness=1,
+                         highlightbackground="#273951")
+        outer.pack(fill="both", expand=True)
+        left = tk.Frame(outer, bg=PANEL)
+        left.pack(side="left", padx=(16, 12), fill="y")
+        self.brand_button = self._button(left, "◈  Mirape", self.toggle_launcher, "#0b2430", self.accent, 12)
+        self.brand_button.pack(side="left", pady=10)
+        for text, command in [("▣", lambda: self.launch("files")), ("◎", lambda: self.launch("browser")),
+                              ("◇", lambda: self.launch("store")), ("⚙", self.open_settings)]:
+            self._button(left, text, command, TEXT, PANEL2, 16, width=3).pack(side="left", padx=3, pady=10)
+        center = tk.Frame(outer, bg=PANEL)
+        center.pack(side="left", fill="both", expand=True)
+        self.status = tk.Label(center, text="MIRAOS  •  Ready", bg=PANEL, fg=MUTED,
+                               font=("DejaVu Sans", 9))
+        self.status.pack(side="left", padx=14)
+        right = tk.Frame(outer, bg=PANEL)
+        right.pack(side="right", padx=20, fill="y")
+        self.net_label = tk.Label(right, text="● Network", bg=PANEL, fg="#8fe0c8",
+                                  font=("DejaVu Sans", 9))
+        self.net_label.pack(side="left", padx=(0, 15), pady=12)
+        self.clock = tk.Label(right, text="--:--", bg=PANEL, fg=TEXT,
+                              font=("DejaVu Sans", 11, "bold"))
+        self.clock.pack(side="right", pady=12)
+        self._button(right, "⏻", self.open_power_menu, TEXT, PANEL2, 12, width=3).pack(side="right", padx=(12, 0), pady=9)
+
+    def _button(self, parent: tk.Widget, label: str, action, fg: str = TEXT,
+                bg: str = PANEL2, size: int = 10, width: int | None = None) -> tk.Button:
+        return tk.Button(parent, text=label, command=action, fg=fg, bg=bg,
+                         activeforeground="#ffffff", activebackground="#2a4563",
+                         relief="flat", bd=0, cursor="hand2", padx=12, pady=8,
+                         font=("DejaVu Sans", size, "bold"), width=width,
+                         highlightthickness=0)
+
+    def _desktop_click(self, event: tk.Event) -> None:
+        current = self.canvas.find_withtag("current")
+        if not current:
+            return
+        tags = self.canvas.gettags(current[-1])
+        for tag in tags:
+            if tag.startswith("app:"):
+                self.launch(tag.split(":", 1)[1])
+                return
+
+    def launch(self, app_id: str) -> None:
+        app = next((a for a in APPS if a["id"] == app_id), None)
+        if app_id == "settings":
+            self.open_settings()
+            return
+        if app is None:
+            app = self.dynamic_apps.get(app_id)
+        if app is None:
+            return
+        command = app.get("cmd")
+        if not _available(command):
+            messagebox.showwarning("Mirape", f"{app['name']} is not installed or its launcher is unavailable.", parent=self.root)
+            return
+        try:
+            options = {"start_new_session": True, "stdout": subprocess.DEVNULL,
+                       "stderr": subprocess.DEVNULL}
+            if app.get("cwd"):
+                options["cwd"] = app["cwd"]
+            subprocess.Popen(command, **options)
+        except OSError as exc:
+            messagebox.showerror("Mirape", f"Could not start {app['name']}: {exc}", parent=self.root)
+
+    def open_launcher(self) -> None:
+        if self.launcher and self.launcher.winfo_exists():
+            self.launcher.destroy()
+        win = tk.Toplevel(self.root)
+        self.launcher = win
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg="#111d31", highlightthickness=1, highlightbackground="#3a5875")
+        width, height = min(570, self.sw-30), min(510, self.sh-self.panel_h-30)
+        x, y = 18, self.sh-self.panel_h-height-12
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        head = tk.Frame(win, bg="#111d31")
+        head.pack(fill="x", padx=20, pady=(18, 10))
+        tk.Label(head, text="Applications", bg="#111d31", fg=TEXT,
+                 font=("DejaVu Sans", 18, "bold")).pack(anchor="w")
+        tk.Label(head, text="Search and open an app", bg="#111d31", fg=MUTED,
+                 font=("DejaVu Sans", 9)).pack(anchor="w", pady=(3, 12))
+        search = tk.Entry(win, bg="#1d2c44", fg=TEXT, insertbackground=TEXT,
+                          relief="flat", font=("DejaVu Sans", 11))
+        search.pack(fill="x", padx=20, ipady=10)
+        listing = tk.Frame(win, bg="#111d31")
+        listing.pack(fill="both", expand=True, padx=16, pady=14)
+        scroll = tk.Scrollbar(listing, orient="vertical")
+        canvas = tk.Canvas(listing, bg="#111d31", highlightthickness=0,
+                           yscrollcommand=scroll.set, bd=0)
+        scroll.configure(command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = tk.Frame(canvas, bg="#111d31")
+        body_window = canvas.create_window((0, 0), window=body, anchor="nw")
+        body.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(body_window, width=e.width))
+        self.dynamic_apps = {a["id"]: a for a in self._discover_desktop_apps()}
+        app_list = list(APPS) + list(self.dynamic_apps.values())
+        def populate(*_args) -> None:
+            for child in body.winfo_children():
+                child.destroy()
+            query = search.get().strip().casefold()
+            matches = [a for a in app_list if query in a["name"].casefold() or query in a["subtitle"].casefold()]
+            if not matches:
+                tk.Label(body, text="No apps found. Try another search.",
+                         bg="#111d31", fg=MUTED,
+                         font=("DejaVu Sans", 10)).grid(
+                             row=0, column=0, columnspan=2, sticky="ew", pady=28)
+            for i, app in enumerate(matches):
+                row, col = divmod(i, 2)
+                tile = tk.Frame(body, bg="#192942", highlightthickness=1, highlightbackground="#263d59")
+                tile.grid(row=row, column=col, sticky="nsew", padx=5, pady=5, ipady=4)
+                tk.Label(tile, text=app["icon"], bg=app["color"], fg="#ffffff",
+                         width=3, font=("DejaVu Sans", 14, "bold")).pack(side="left", padx=10, pady=10)
+                labels = tk.Frame(tile, bg="#192942")
+                labels.pack(side="left", fill="both", expand=True, pady=8)
+                tk.Label(labels, text=app["name"], bg="#192942", fg=TEXT,
+                         font=("DejaVu Sans", 9, "bold")).pack(anchor="w")
+                tk.Label(labels, text=app["subtitle"], bg="#192942", fg=MUTED,
+                         font=("DejaVu Sans", 8)).pack(anchor="w")
+                for widget in (tile, *tile.winfo_children(), *labels.winfo_children()):
+                    widget.bind("<Button-1>", lambda _e, app_key=app["id"]: (win.destroy(), self.launch(app_key)))
+            for col in range(2):
+                body.grid_columnconfigure(col, weight=1)
+            canvas.yview_moveto(0)
+        search.bind("<KeyRelease>", populate)
+        search.bind("<Escape>", lambda _e: win.destroy())
+        search.bind("<Return>", lambda _e: self.launch(APPS[0]["id"]) if not search.get() else self._launch_first_match(search.get(), win))
+        populate()
+        search.focus_set()
+
+    def _discover_desktop_apps(self) -> list[dict]:
+        """Read installed XDG launchers, including Flatpak-exported applications."""
+        home = pathlib.Path.home()
+        xdg_data_home = pathlib.Path(os.environ.get("XDG_DATA_HOME", str(home / ".local/share")))
+        candidates = [xdg_data_home / "applications",
+                      xdg_data_home / "flatpak/exports/share/applications",
+                      pathlib.Path("/var/lib/flatpak/exports/share/applications"),
+                      pathlib.Path("/usr/local/share/applications")]
+        data_dirs = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+        candidates.extend(pathlib.Path(d) / "applications" for d in data_dirs if d)
+        seen_files: set[str] = set()
+        seen_names = {a["name"].casefold() for a in APPS}
+        found: list[dict] = []
+        palette = ["#4d94e8", "#27b6a3", "#a088e9", "#d28bdf", "#d99b57", "#5d9dba"]
+        for directory in candidates:
+            if not directory.is_dir():
+                continue
+            try:
+                entries = sorted(directory.glob("*.desktop"), key=lambda p: p.name.casefold())
+            except OSError:
+                continue
+            for path in entries:
+                if path.name in seen_files:
+                    continue
+                seen_files.add(path.name)
+                try:
+                    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                except OSError:
+                    continue
+                fields: dict[str, str] = {}
+                in_desktop_entry = False
+                for line in lines:
+                    line = line.strip()
+                    if line == "[Desktop Entry]":
+                        in_desktop_entry = True
+                        continue
+                    if line.startswith("[") and line.endswith("]") and line != "[Desktop Entry]":
+                        if in_desktop_entry:
+                            break
+                        continue
+                    if in_desktop_entry and "=" in line and not line.startswith("#"):
+                        key, value = line.split("=", 1)
+                        if "[" not in key:
+                            fields[key] = value.strip()
+                if fields.get("Type", "Application") != "Application":
+                    continue
+                if fields.get("NoDisplay", "false").lower() == "true" or fields.get("Hidden", "false").lower() == "true":
+                    continue
+                name = fields.get("Name", "").strip()
+                if not name or name.casefold() in seen_names:
+                    continue
+                raw_exec = fields.get("Exec", "").strip()
+                if not raw_exec:
+                    continue
+                try:
+                    command = shlex.split(raw_exec)
+                except ValueError:
+                    continue
+                cleaned: list[str] = []
+                for token in command:
+                    if token in {"%f", "%F", "%u", "%U", "%i", "%c", "%k"}:
+                        continue
+                    token = re.sub(r"%(?:[fFuUdDnNickvm%])", "", token)
+                    if token:
+                        cleaned.append(token)
+                if not cleaned:
+                    continue
+                try_exec = fields.get("TryExec", "").strip()
+                if try_exec and not shutil.which(try_exec):
+                    continue
+                if not shutil.which(cleaned[0]):
+                    continue
+                if fields.get("Terminal", "false").lower() == "true":
+                    cleaned = ["xterm", "-T", name, "-e", *cleaned]
+                    if not shutil.which("xterm"):
+                        continue
+                generic = fields.get("GenericName", "") or fields.get("Comment", "")
+                subtitle = generic if generic else "Installed application"
+                cwd = fields.get("Path", "").strip()
+                found.append({"id": f"desktop:{path.name}", "name": name,
+                              "subtitle": subtitle[:54], "icon": name[:1].upper(),
+                              "color": palette[len(found) % len(palette)],
+                              "cmd": cleaned, "cwd": cwd if cwd and pathlib.Path(cwd).is_dir() else None})
+                seen_names.add(name.casefold())
+        return found
+
+    def _launch_first_match(self, query: str, win: tk.Toplevel) -> None:
+        for app in [*APPS, *self.dynamic_apps.values()]:
+            if query.lower() in app["name"].lower() or query.lower() in app["subtitle"].lower():
+                win.destroy()
+                self.launch(app["id"])
+                return
+
+    def toggle_launcher(self) -> None:
+        if self.launcher and self.launcher.winfo_exists():
+            self.launcher.destroy()
+            self.launcher = None
+        else:
+            self.open_launcher()
+
+    def close_popups(self) -> None:
+        for win in (self.launcher, self.settings):
+            if win and win.winfo_exists():
+                win.destroy()
+        self.launcher = self.settings = None
+
+    def open_settings(self) -> None:
+        if self.settings and self.settings.winfo_exists():
+            self.settings.lift()
+            return
+        win = tk.Toplevel(self.root)
+        self.settings = win
+        win.title("Mirape Settings")
+        win.configure(bg="#111d31")
+        win.geometry("510x430")
+        win.minsize(470, 400)
+        win.transient(self.root)
+        win.attributes("-topmost", True)
+        tk.Label(win, text="Settings", bg="#111d31", fg=TEXT,
+                 font=("DejaVu Sans", 20, "bold")).pack(anchor="w", padx=24, pady=(22, 3))
+        tk.Label(win, text="Make Mirape feel like your own.", bg="#111d31", fg=MUTED,
+                 font=("DejaVu Sans", 9)).pack(anchor="w", padx=25, pady=(0, 18))
+        section = tk.Frame(win, bg="#192942")
+        section.pack(fill="x", padx=22, pady=5)
+        tk.Label(section, text="Appearance", bg="#192942", fg=TEXT,
+                 font=("DejaVu Sans", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 4))
+        choices = tk.Frame(section, bg="#192942")
+        choices.pack(anchor="w", padx=10, pady=(3, 12))
+        for color, label in [(ACCENT, "Mint"), (ACCENT2, "Blue"), ("#d7a2ff", "Violet"), ("#f3b76b", "Amber")]:
+            b = tk.Button(choices, text=label, bg=color, fg="#102033", relief="flat", bd=0,
+                          padx=12, pady=7, command=lambda c=color: self._set_accent(c))
+            b.pack(side="left", padx=4)
+        section2 = tk.Frame(win, bg="#192942")
+        section2.pack(fill="x", padx=22, pady=8)
+        tk.Label(section2, text="System", bg="#192942", fg=TEXT,
+                 font=("DejaVu Sans", 10, "bold")).pack(anchor="w", padx=14, pady=(12, 7))
+        actions = [("Display", ["arandr"]), ("Network", ["nm-connection-editor"]),
+                   ("Sound", ["pavucontrol"]), ("System monitor", ["top"])]
+        for title, cmd in actions:
+            if title == "System monitor":
+                cmd = ["xterm", "-T", "System monitor", "-e", "top"]
+            self._button(section2, title, lambda c=cmd: self._run_tool(c), TEXT, "#243956", 9).pack(side="left", padx=5, pady=(0, 12))
+        self._button(win, "Close", win.destroy, TEXT, "#253c59", 9).pack(anchor="e", padx=24, pady=12)
+
+    def open_power_menu(self) -> None:
+        menu = tk.Toplevel(self.root)
+        menu.overrideredirect(True)
+        menu.attributes("-topmost", True)
+        menu.configure(bg="#111d31", highlightthickness=1, highlightbackground="#3a5875")
+        menu.geometry(f"220x170+{max(8, self.sw-238)}+{self.sh-self.panel_h-178}")
+        tk.Label(menu, text="Power", bg="#111d31", fg=TEXT,
+                 font=("DejaVu Sans", 13, "bold")).pack(anchor="w", padx=15, pady=(12, 7))
+        self._button(menu, "Log out", lambda: (menu.destroy(), self.root.destroy()),
+                     TEXT, "#20334e", 9).pack(fill="x", padx=10, pady=3)
+        self._button(menu, "Restart", lambda: self._power_action("reboot", menu),
+                     TEXT, "#20334e", 9).pack(fill="x", padx=10, pady=3)
+        self._button(menu, "Shut down", lambda: self._power_action("poweroff", menu),
+                     TEXT, "#20334e", 9).pack(fill="x", padx=10, pady=3)
+
+    def _power_action(self, action: str, menu: tk.Toplevel) -> None:
+        verb = "restart" if action == "reboot" else "shut down"
+        if not messagebox.askyesno("MIRAOS", f"Do you want to {verb} this computer?", parent=menu):
+            return
+        try:
+            subprocess.Popen(["systemctl", action], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as exc:
+            messagebox.showerror("MIRAOS", f"Could not {verb}: {exc}", parent=menu)
+
+    def _load_accent(self) -> str:
+        try:
+            value = self.accent_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ACCENT
+        return value if re.fullmatch(r"#[0-9a-fA-F]{6}", value) else ACCENT
+
+    def _set_accent(self, color: str) -> None:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            return
+        self.accent = color
+        try:
+            self.accent_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self.accent_path.write_text(color + "\n", encoding="utf-8")
+        except OSError as exc:
+            messagebox.showwarning("Mirape Settings", f"Theme changed for this session, but could not be saved: {exc}", parent=self.settings)
+        self.status.configure(fg=color)
+        self.brand_button.configure(bg=color)
+        self._draw_desktop()
+
+    def _run_tool(self, command: list[str]) -> None:
+        if not shutil.which(command[0]):
+            messagebox.showinfo("Mirape Settings", f"{command[0]} is not installed in this build.", parent=self.settings)
+            return
+        try:
+            subprocess.Popen(command, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as exc:
+            messagebox.showerror("Mirape Settings", f"Could not start {command[0]}: {exc}", parent=self.settings)
+
+    def _start_ipc(self) -> None:
+        try:
+            RUNTIME.mkdir(mode=0o700, parents=True, exist_ok=True)
+            try:
+                SOCKET.unlink()
+            except FileNotFoundError:
+                pass
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(str(SOCKET))
+            os.chmod(SOCKET, 0o600)
+            server.listen(4)
+            server.settimeout(1.0)
+            self._server = server
+            threading.Thread(target=self._ipc_loop, daemon=True).start()
+        except OSError:
+            pass
+
+    def _ipc_loop(self) -> None:
+        while self._server:
+            try:
+                conn, _ = self._server.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            with conn:
+                try:
+                    msg = conn.recv(64).decode("utf-8", "replace").strip()
+                    if msg == "toggle-launcher":
+                        self.root.after(0, self.toggle_launcher)
+                except OSError:
+                    pass
+
+    def _tick(self) -> None:
+        now = _dt.datetime.now()
+        self.clock.configure(text=now.strftime("%H:%M"))
+        try:
+            state = subprocess.run(["nmcli", "-t", "-f", "STATE", "general"],
+                                   capture_output=True, text=True, timeout=1).stdout.strip()
+            self.net_label.configure(text="● Online" if state.startswith("connected") else "○ Offline",
+                                     fg="#8fe0c8" if state.startswith("connected") else "#d8ad76")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        self.root.after(5000, self._tick)
+
+    def run(self) -> None:
+        try:
+            self.root.mainloop()
+        finally:
+            if self._server:
+                self._server.close()
+            try:
+                SOCKET.unlink()
+            except OSError:
+                pass
+
+
+def toggle_from_cli() -> int:
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(1.0)
+            client.connect(str(SOCKET))
+            client.sendall(b"toggle-launcher")
+        return 0
+    except OSError as exc:
+        print(f"Mirape launcher is not running: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    if "--toggle-launcher" in sys.argv:
+        raise SystemExit(toggle_from_cli())
+    MirapeShell().run()
+
+
+========================================================================================
+FILE: pkg-manager/Cargo.toml
+========================================================================================
+[package]
+name = "pkg-manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+========================================================================================
+FILE: pkg-manager/src/main.rs
+========================================================================================
+use std::collections::{BTreeMap,BTreeSet,HashMap,HashSet};
+use std::env;
+use std::fs::{self,File};
+use std::io::{self,Read,Write};
+use std::path::{Component,Path,PathBuf};
+
+#[derive(Clone,Debug)] struct FileEntry { path:String, sha256:String, source:String }
+#[derive(Clone,Debug)] struct Manifest { name:String, version:String, depends:Vec<String>, files:Vec<FileEntry>, description:String }
+#[derive(Clone,Debug)] struct Installed { version:String, files:Vec<String>, depends:Vec<String> }
+fn valid_name(s:&str)->bool{!s.is_empty()&&s.chars().all(|c|c.is_ascii_alphanumeric()||c=='-'||c=='_'||c=='.')}
+fn safe_relative(s:&str)->Result<PathBuf,String>{let p=Path::new(s);if p.as_os_str().is_empty()||p.is_absolute()||p.components().any(|c|!matches!(c,Component::Normal(_))){return Err(format!("unsafe relative path: {s}"))}Ok(p.to_path_buf())}
+fn parse_manifest(path:&Path)->Result<Manifest,String>{let raw=fs::read_to_string(path).map_err(|e|format!("{}: {e}",path.display()))?;let mut name=None;let mut version=None;let mut depends=Vec::new();let mut files=Vec::new();let mut description=String::new();for (n,line) in raw.lines().enumerate(){let line=line.trim();if line.is_empty()||line.starts_with('#'){continue}let(k,v)=line.split_once('=').ok_or_else(||format!("{}:{}: expected key=value",path.display(),n+1))?;match k.trim(){"name"=>name=Some(v.trim().to_owned()),"version"=>version=Some(v.trim().to_owned()),"depends"=>depends=v.split(',').map(str::trim).filter(|s|!s.is_empty()).map(str::to_owned).collect(),"description"=>description=v.trim().to_owned(),"file"=>{let p:Vec<&str>=v.split('|').collect();if p.len()!=3{return Err(format!("{}:{}: file must be path|sha256|source",path.display(),n+1))}safe_relative(p[0])?;safe_relative(p[2])?;if p[1].len()!=64||!p[1].bytes().all(|b|b.is_ascii_hexdigit()){return Err(format!("{}:{}: invalid SHA-256",path.display(),n+1))}files.push(FileEntry{path:p[0].into(),sha256:p[1].to_ascii_lowercase(),source:p[2].into()});},_=>return Err(format!("{}:{}: unknown field {}",path.display(),n+1,k.trim()))}}
+ let name=name.ok_or("manifest missing name")?;if !valid_name(&name){return Err(format!("invalid package name {name}"))}let version=version.ok_or_else(||format!("{name}: manifest missing version"))?;for d in &depends{if !valid_name(d){return Err(format!("{name}: invalid dependency {d}"))}}let mut seen=HashSet::new();for f in &files{if !seen.insert(f.path.clone()){return Err(format!("{name}: duplicate file path {}",f.path))}}Ok(Manifest{name,version,depends,files,description})}
+
+// Compact, dependency-free SHA-256 implementation.
+fn sha256(data:&[u8])->[u8;32]{const K:[u32;64]=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];let bit=(data.len()as u64)*8;let mut msg=data.to_vec();msg.push(0x80);while msg.len()%64!=56{msg.push(0)}msg.extend_from_slice(&bit.to_be_bytes());let mut h=[0x6a09e667u32,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];for chunk in msg.chunks_exact(64){let mut w=[0u32;64];for i in 0..16{w[i]=u32::from_be_bytes(chunk[i*4..i*4+4].try_into().unwrap_or([0;4]));}for i in 16..64{let a=w[i-15].rotate_right(7)^w[i-15].rotate_right(18)^(w[i-15]>>3);let b=w[i-2].rotate_right(17)^w[i-2].rotate_right(19)^(w[i-2]>>10);w[i]=w[i-16].wrapping_add(a).wrapping_add(w[i-7]).wrapping_add(b);}let(mut a,mut b,mut c,mut d,mut e,mut f,mut g,mut hh)=(h[0],h[1],h[2],h[3],h[4],h[5],h[6],h[7]);for i in 0..64{let s1=e.rotate_right(6)^e.rotate_right(11)^e.rotate_right(25);let ch=(e&f)^(!e&g);let t1=hh.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);let s0=a.rotate_right(2)^a.rotate_right(13)^a.rotate_right(22);let maj=(a&b)^(a&c)^(b&c);let t2=s0.wrapping_add(maj);hh=g;g=f;f=e;e=d.wrapping_add(t1);d=c;c=b;b=a;a=t1.wrapping_add(t2);}for(i,v)in[a,b,c,d,e,f,g,hh].iter().enumerate(){h[i]=h[i].wrapping_add(*v);}}let mut out=[0u8;32];for(i,v)in h.iter().enumerate(){out[i*4..i*4+4].copy_from_slice(&v.to_be_bytes());}out}
+fn hex(bytes:&[u8])->String{bytes.iter().map(|b|format!("{b:02x}")).collect()}
+fn read_installed(path:&Path)->Result<BTreeMap<String,Installed>,String>{let mut out=BTreeMap::new();if !path.exists(){return Ok(out)}let raw=fs::read_to_string(path).map_err(|e|e.to_string())?;for line in raw.lines(){let p:Vec<&str>=line.split('\t').collect();if p.len()<3{continue}out.insert(p[0].into(),Installed{version:p[1].into(),files:p[2].split(',').filter(|s|!s.is_empty()).map(str::to_owned).collect(),depends:p.get(3).map(|s|s.split(',').filter(|x|!x.is_empty()).map(str::to_owned).collect()).unwrap_or_default()});}Ok(out)}
+fn write_state(path:&Path,state:&BTreeMap<String,Installed>)->io::Result<()>{if let Some(p)=path.parent(){fs::create_dir_all(p)?}let tmp=path.with_extension("tmp");{let mut f=File::create(&tmp)?;for(n,v)in state{writeln!(f,"{}\t{}\t{}\t{}",n,v.version,v.files.join(","),v.depends.join(","))?;}f.sync_all()?;}fs::rename(tmp,path)}
+fn parse_repository_index(path:&Path)->Result<BTreeMap<String,String>,String>{let mut index=BTreeMap::new();if !path.exists(){return Ok(index)}let raw=fs::read_to_string(path).map_err(|e|e.to_string())?;for (line_no,line) in raw.lines().enumerate(){let p:Vec<&str>=line.split('\t').collect();if p.len()!=2||!valid_name(p[0])||p[1].trim().is_empty(){return Err(format!("{}:{}: invalid repository index entry",path.display(),line_no+1))}if index.insert(p[0].to_owned(),p[1].to_owned()).is_some(){return Err(format!("{}:{}: duplicate package {}",path.display(),line_no+1,p[0]))}}Ok(index)}
+fn load_repo(repo:&Path,name:&str)->Result<Manifest,String>{if !valid_name(name){return Err(format!("invalid package name: {name}"))}parse_manifest(&repo.join(name).join("manifest"))}
+fn resolve(name:&str,repo:&Path,order:&mut Vec<Manifest>,visiting:&mut Vec<String>,done:&mut HashSet<String>)->Result<(),String>{if done.contains(name){return Ok(())}if visiting.iter().any(|n|n==name){return Err(format!("dependency cycle: {} -> {name}",visiting.join(" -> ")))}visiting.push(name.into());let m=load_repo(repo,name)?;for d in &m.depends{resolve(d,repo,order,visiting,done)?}visiting.pop();done.insert(name.into());order.push(m);Ok(())}
+fn ensure_no_symlink(root:&Path,relative:&Path)->Result<(),String>{let root=root.canonicalize().map_err(|e|format!("canonicalize {}: {e}",root.display()))?;let mut current=root;for component in relative.components(){if let Component::Normal(part)=component{current.push(part);if let Ok(meta)=fs::symlink_metadata(&current){if meta.file_type().is_symlink(){return Err(format!("refusing symlink path component {}",current.display()))}}}}Ok(())}
+fn copy_verified(src:&Path,dst:&Path,expected:&str)->Result<(),String>{let data=fs::read(src).map_err(|e|format!("read {}: {e}",src.display()))?;let actual=hex(&sha256(&data));if actual!=expected{return Err(format!("SHA-256 mismatch for {}: expected {}, got {}",src.display(),expected,actual))}if let Some(p)=dst.parent(){fs::create_dir_all(p).map_err(|e|e.to_string())?}fs::write(dst,data).map_err(|e|format!("write {}: {e}",dst.display()))}
+fn install(name:&str,repo:&Path,root:&Path,state_path:&Path)->Result<(),String>{let mut order=Vec::new();resolve(name,repo,&mut order,&mut Vec::new(),&mut HashSet::new())?;let mut state=read_installed(state_path)?;let mut destinations:HashMap<String,String>=HashMap::new();for m in &order{if state.get(&m.name).map(|x|x.version.as_str())==Some(m.version.as_str()){continue}for f in &m.files{if let Some(previous)=destinations.insert(f.path.clone(),f.sha256.clone()){if previous!=f.sha256{return Err(format!("dependency packages declare conflicting content for {}",f.path))}}}}
+ let txn=state_path.parent().unwrap_or(Path::new(".")).join(format!("txn-install-{}",std::process::id()));let stage=txn.join("stage");let backup=txn.join("backup");fs::create_dir_all(&stage).map_err(|e|e.to_string())?;let mut changes:Vec<(PathBuf,Option<PathBuf>)>=Vec::new();let result=(||->Result<(),String>{for m in &order{if state.get(&m.name).map(|x|x.version.as_str())==Some(m.version.as_str()){continue}for file in &m.files{let rel=safe_relative(&file.path)?;let package_dir=repo.join(&m.name).canonicalize().map_err(|e|format!("package directory {}: {e}",m.name))?;let source=package_dir.join(safe_relative(&file.source)?).canonicalize().map_err(|e|format!("package source {}: {e}",file.source))?;if !source.starts_with(&package_dir){return Err(format!("package source escapes repository directory: {}",file.source))}let staged=stage.join(&m.name).join(&rel);copy_verified(&source,&staged,&file.sha256)?;}}
+ for m in &order{if state.get(&m.name).map(|x|x.version.as_str())==Some(m.version.as_str()){continue}let mut installed_files=Vec::new();for file in &m.files{let rel=safe_relative(&file.path)?;ensure_no_symlink(root,&rel)?;let target=root.join(&rel);let staged=stage.join(&m.name).join(&rel);if target.exists(){let old=backup.join(&m.name).join(&rel);if let Some(p)=old.parent(){fs::create_dir_all(p).map_err(|e|e.to_string())?}fs::rename(&target,&old).map_err(|e|format!("backup {}: {e}",target.display()))?;changes.push((target.clone(),Some(old)));}else{changes.push((target.clone(),None));}if let Some(p)=target.parent(){fs::create_dir_all(p).map_err(|e|e.to_string())?}fs::rename(&staged,&target).map_err(|e|format!("install {}: {e}",target.display()))?;installed_files.push(file.path.clone());}state.insert(m.name.clone(),Installed{version:m.version.clone(),files:installed_files,depends:m.depends.clone()});}write_state(state_path,&state).map_err(|e|format!("persist state: {e}"))?;Ok(())})();
+ if let Err(e)=result{for(target,old)in changes.iter().rev(){let _=fs::remove_file(target);if let Some(old)=old{if let Some(p)=target.parent(){let _=fs::create_dir_all(p);}let _=fs::rename(old,target);}}let _=fs::remove_dir_all(&txn);return Err(e)}let _=fs::remove_dir_all(&txn);println!("installed {name} and dependencies");Ok(())}
+fn remove(name:&str,root:&Path,state_path:&Path)->Result<(),String>{let mut state=read_installed(state_path)?;let target=state.get(name).cloned().ok_or_else(||format!("package not installed: {name}"))?;for (owner,installed) in &state{if owner!=name&&installed.depends.iter().any(|d|d==name){return Err(format!("cannot remove {name}: required by {owner}"))}}
+ let shared:HashSet<String>=state.iter().filter(|(owner,_)|owner.as_str()!=name).flat_map(|(_,v)|v.files.iter().cloned()).collect();
+ let txn=state_path.parent().unwrap_or(Path::new(".")).join(format!("txn-remove-{}",std::process::id()));fs::create_dir_all(&txn).map_err(|e|e.to_string())?;let mut moved:Vec<(PathBuf,PathBuf)>=Vec::new();let result=(||->Result<(),String>{for file in &target.files{if shared.contains(file){continue}let rel=safe_relative(file)?;ensure_no_symlink(root,&rel)?;let source=root.join(&rel);if source.exists(){let backup=txn.join(&rel);if let Some(p)=backup.parent(){fs::create_dir_all(p).map_err(|e|e.to_string())?}fs::rename(&source,&backup).map_err(|e|e.to_string())?;moved.push((source,backup));}}state.remove(name);write_state(state_path,&state).map_err(|e|e.to_string())?;Ok(())})();if let Err(e)=result{for(src,bak)in moved.iter().rev(){if let Some(p)=src.parent(){let _=fs::create_dir_all(p);}let _=fs::rename(bak,src);}let _=fs::remove_dir_all(&txn);return Err(e)}let _=fs::remove_dir_all(&txn);println!("removed {name}; shared files retained");Ok(())}
+fn usage(){println!("pkg-manager <install|remove|list|update|info> [pkg]\nOptions: --repo DIR (default ./repo), --root DIR (default ./root), --state DIR (default ./var/lib/pkg-manager)");}
+fn main()->Result<(),Box<dyn std::error::Error>>{let a:Vec<String>=env::args().skip(1).collect();if a.is_empty()||a.iter().any(|x|x=="--help"||x=="-h"){usage();return Ok(())}let get=|key:&str,default:&str|a.windows(2).find(|w|w[0]==key).map(|w|w[1].as_str()).unwrap_or(default);let repo=PathBuf::from(get("--repo","./repo"));let root=PathBuf::from(get("--root","./root"));let state_dir=PathBuf::from(get("--state","./var/lib/pkg-manager"));fs::create_dir_all(&state_dir)?;fs::create_dir_all(&root)?;let state_path=state_dir.join("installed.db");let cmd=a.iter().find(|s|!s.starts_with('-')).map(String::as_str).unwrap_or("");let pkg=a.iter().skip_while(|s|s!=cmd).skip(1).find(|s|!s.starts_with('-')).map(String::as_str).unwrap_or("");match cmd{"install"=>install(pkg,&repo,&root,&state_path).map_err(io::Error::other)?,"remove"=>remove(pkg,&root,&state_path).map_err(io::Error::other)?,"list"=>{let state=read_installed(&state_path).map_err(io::Error::other)?;if state.is_empty(){println!("no packages installed")}for(n,v)in state{println!("{n}\t{}\t{} files",v.version,v.files.len())}},"update"=>{let mut entries=Vec::new();for e in fs::read_dir(&repo)?{let e=e?;if e.file_type()?.is_dir(){let p=e.path().join("manifest");if p.exists(){let m=parse_manifest(&p).map_err(io::Error::other)?;entries.push(format!("{}\t{}",m.name,m.version));}}}entries.sort();let idx=state_dir.join("repository.index");let tmp=idx.with_extension("tmp");fs::write(&tmp,entries.join("\n"))?;fs::rename(tmp,&idx)?;let parsed=parse_repository_index(&idx).map_err(io::Error::other)?;println!("repository index refreshed ({} packages)",parsed.len())},"info"=>{let m=load_repo(&repo,pkg).map_err(io::Error::other)?;println!("{} {}\n{}\nDependencies: {}\nFiles: {}",m.name,m.version,m.description,m.depends.join(", "),m.files.len());for f in m.files{println!("  {}  sha256:{}",f.path,f.sha256)}},_=>{usage();return Err(format!("unknown command: {cmd}").into())}}Ok(())}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sha256_known_vector() {
+        assert_eq!(hex(&sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+    #[test]
+    fn rejects_parent_traversal() {
+        assert!(safe_relative("../outside").is_err());
+        assert!(safe_relative("safe/file.txt").is_ok());
+    }
+}
+
+
+========================================================================================
+FILE: scripts/build-all.sh
+========================================================================================
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+command -v cargo >/dev/null 2>&1 || { echo "cargo is required (Rust 1.85+)." >&2; exit 1; }
+cargo check --workspace
+cargo test --workspace
+cargo build --release --workspace
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+cargo run -q -p core-os -- --config examples/core-os.conf --check-config
+cargo run -q -p ui-compositor -- --demo --out "$TMP/miraos-smoke.ppm"
+[[ "$(head -c 2 "$TMP/miraos-smoke.ppm")" == "P6" ]]
+cargo run -q -p pkg-manager -- --help >/dev/null
+cargo run -q -p mira-store -- --help >/dev/null
+cargo run -q -p mira-browser -- --help >/dev/null
+cargo run -q -p mira-ai -- help >/dev/null
+for script in scripts/*.sh; do bash -n "$script"; done
+sh -n config/hooks/normal/0100-miraos-user.hook.chroot
+sh -n config/includes.chroot/usr/local/bin/mira-first-run
+scripts/check-mirape.sh
+scripts/check-boot.sh
+echo "MIRAOS Rust workspace, Mirape and shell-script checks passed."
+
+
+========================================================================================
+FILE: scripts/build-iso.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+SKIP_CARGO=0
+CLEAN=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-cargo) SKIP_CARGO=1 ;;
+    --clean) CLEAN=1 ;;
+    -h|--help)
+      cat <<'HELP'
+Usage: scripts/build-iso.sh [--clean] [--skip-cargo]
+
+Build MIRAOS OS as an amd64 Debian Live ISO (hybrid USB/UEFI/BIOS image).
+The build downloads Debian packages and requires root for live-build's chroot.
+Use --clean to remove live-build's cached build tree before rebuilding.
+HELP
+      exit 0 ;;
+    *) echo "Unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
+echo "[0/6] Running the boot/session preflight checks..."
+"$ROOT/scripts/check-boot.sh"
+
+if [[ "$SKIP_CARGO" -eq 0 ]]; then
+  command -v cargo >/dev/null 2>&1 || { echo "ERROR: cargo is required. Install Rust/Cargo first." >&2; exit 1; }
+  echo "[1/6] Building the Rust workspace (release)..."
+  cargo build --release --workspace
+fi
+
+if [[ "$EUID" -ne 0 ]]; then
+  command -v sudo >/dev/null 2>&1 || { echo "ERROR: root privileges are required; run with sudo." >&2; exit 1; }
+  echo "[2/6] Re-running the ISO stage with sudo..."
+  args=(--skip-cargo)
+  [[ "$CLEAN" -eq 1 ]] && args+=(--clean)
+  exec sudo --preserve-env=PATH "$0" "${args[@]}"
+fi
+
+for tool in lb xorriso debootstrap; do
+  command -v "$tool" >/dev/null 2>&1 || {
+    echo "ERROR: missing build tool '$tool'. See docs/BUILDING_AR.md." >&2
+    exit 1
+  }
+done
+
+mkdir -p config/includes.chroot/usr/bin config/includes.chroot/usr/share/miraos \
+  config/includes.chroot/usr/lib/miraos config/includes.chroot/etc/mirape \
+  config/includes.chroot/usr/share/themes/Mirape/openbox-3
+for binary in core-os ui-compositor pkg-manager mira-store mira-browser mira-ai; do
+  [[ -x "target/release/$binary" ]] || {
+    echo "ERROR: missing release binary target/release/$binary; run scripts/build-all.sh first." >&2
+    exit 1
+  }
+done
+install -m 0755 target/release/core-os config/includes.chroot/usr/bin/core-os
+install -m 0755 target/release/ui-compositor config/includes.chroot/usr/bin/ui-compositor
+install -m 0755 target/release/pkg-manager config/includes.chroot/usr/bin/pkg-manager
+install -m 0755 target/release/mira-store config/includes.chroot/usr/bin/mira-store
+install -m 0755 target/release/mira-browser config/includes.chroot/usr/bin/mira-browser
+install -m 0755 target/release/mira-ai config/includes.chroot/usr/bin/mira-ai
+install -m 0755 scripts/check-hardware.sh config/includes.chroot/usr/bin/mira-hardware-check
+install -m 0755 scripts/mira-compat.sh config/includes.chroot/usr/local/bin/mira-compat
+install -m 0755 scripts/mira-store-gui.sh config/includes.chroot/usr/local/bin/mira-store-gui
+install -m 0755 scripts/mira-first-run.sh config/includes.chroot/usr/share/miraos/mira-first-run.sh
+install -m 0644 assets/mira-wallpaper.svg config/includes.chroot/usr/share/miraos/mira-wallpaper.svg
+install -m 0644 assets/mira-browser-home.html config/includes.chroot/usr/share/miraos/browser-home.html
+install -m 0755 mirape/mirape-shell.py config/includes.chroot/usr/lib/miraos/mirape-shell.py
+install -m 0755 mirape/mirape-session config/includes.chroot/usr/bin/mirape-session
+install -m 0755 mirape/mirape-session-inner config/includes.chroot/usr/lib/miraos/mirape-session-inner
+install -m 0755 mirape/mirape-launcher config/includes.chroot/usr/bin/mirape-launcher
+install -m 0644 assets/mirape/rc.xml config/includes.chroot/etc/mirape/rc.xml
+install -m 0644 assets/mirape/openbox-3/themerc config/includes.chroot/usr/share/themes/Mirape/openbox-3/themerc
+
+if [[ "$CLEAN" -eq 1 ]]; then
+  echo "Cleaning previous live-build output and cache..."
+  lb clean --purge
+fi
+
+echo "Preparing ISO filesystem and Mirape session files..."
+
+echo "[3/6] Configuring Debian 13 (trixie) live-build..."
+# Recreate only live-build's generated settings so stale options from an older
+# build cannot silently override this script. User-authored includes/hooks stay.
+rm -f config/binary config/bootstrap config/chroot config/common config/source
+lb config \
+  --distribution trixie \
+  --architecture amd64 \
+  --binary-image iso-hybrid \
+  --bootloaders "syslinux,grub-efi" \
+  --debian-installer live \
+  --initsystem systemd \
+  --archive-areas "main contrib non-free non-free-firmware" \
+  --firmware-binary true \
+  --firmware-chroot true \
+  --uefi-secure-boot auto \
+  --image-name "MIRAOS-0.4.2" \
+  --iso-application "MIRAOS OS Live" \
+  --iso-publisher "MIRAOS Community Build" \
+  --iso-volume "MIRAOS_04" \
+  --bootappend-live "boot=live components noroot username=mira hostname=miraos locales=fr_FR.UTF-8,ar_DZ.UTF-8,en_US.UTF-8 keyboard-layouts=fr,ara keyboard-options=grp:alt_shift_toggle quiet loglevel=3"
+
+echo "[4/6] Validating live-build configuration..."
+lb config --validate
+
+echo "[5/6] Building the bootable ISO (this downloads Debian packages)..."
+lb build
+
+ISO=""
+for candidate in "$ROOT"/*.hybrid.iso "$ROOT"/live-image-amd64.iso; do
+  if [[ -f "$candidate" ]]; then ISO="$candidate"; break; fi
+done
+if [[ -z "$ISO" ]]; then
+  echo "ERROR: live-build completed but no ISO was found in $ROOT" >&2
+  find "$ROOT" -maxdepth 2 -type f \( -name '*.iso' -o -name '*.hybrid.iso' \) -print >&2
+  exit 1
+fi
+
+mkdir -p "$ROOT/dist"
+DEST="$ROOT/dist/MIRAOS-0.4.2-amd64.iso"
+if [[ "$ISO" != "$DEST" ]]; then cp --reflink=auto "$ISO" "$DEST"; fi
+
+# Verify the image has an El Torito boot catalog and emit a reproducibility hash.
+echo "[6/6] Verifying the ISO boot catalog..."
+xorriso -indev "$DEST" -report_el_torito plain
+sha256sum "$DEST" | tee "$DEST.sha256"
+printf '\nMIRAOS ISO created successfully:\n  %s\n' "$DEST"
+printf 'Next: write this ISO to a USB drive with a disk-image writer, then boot a real PC from that USB.\n'
+
+
+========================================================================================
+FILE: scripts/check-boot.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+BUILD="scripts/build-iso.sh"
+PACKAGES="config/package-lists/miraos.list.chroot"
+HOOK="config/hooks/normal/0100-miraos-user.hook.chroot"
+LIVE_USER="config/includes.chroot/etc/live/config.conf.d/10-miraos-user-setup.conf"
+LIGHTDM="config/includes.chroot/etc/lightdm/lightdm.conf.d/50-miraos.conf"
+LIGHTDM_ORDER="config/includes.chroot/etc/systemd/system/lightdm.service.d/10-miraos-live-user.conf"
+SESSION="config/includes.chroot/usr/share/xsessions/mirape.desktop"
+
+# These are actual live-build option names. A typo here prevents the image build.
+grep -q -- '--binary-image iso-hybrid' "$BUILD"
+grep -q -- '--architecture amd64' "$BUILD"
+grep -q -- '--image-name "MIRAOS-0.4.2"' "$BUILD"
+grep -q -- '--bootloaders "syslinux,grub-efi"' "$BUILD"
+! grep -q -- '--binary-images\|--architectures\|--bootloader ' "$BUILD"
+grep -q -- 'boot=live components noroot username=mira hostname=miraos' "$BUILD"
+grep -q -- 'keyboard-layouts=fr,ara keyboard-options=grp:alt_shift_toggle' "$BUILD"
+grep -q -- 'lb config --validate' "$BUILD"
+grep -q -- 'rm -f config/binary config/bootstrap config/chroot config/common config/source' "$BUILD"
+
+# live-config creates the live user during boot, not in the immutable image.
+grep -q '^user-setup$' "$PACKAGES"
+grep -q '^LIVE_USER_DEFAULT_GROUPS="audio video input plugdev netdev"$' "$LIVE_USER"
+! grep -q 'sudo' "$LIVE_USER"
+grep -q '^autologin-user=mira$' "$LIGHTDM"
+grep -q '^user-session=mirape$' "$LIGHTDM"
+grep -q '^After=live-config.service$' "$LIGHTDM_ORDER"
+grep -q '^Exec=/usr/bin/mirape-session$' "$SESSION"
+! grep -Eq 'useradd|passwd --delete|usermod .*mira' "$HOOK"
+
+# Every hand-off in the session chain must have a corresponding ISO install.
+grep -q 'mirape/mirape-session config/includes.chroot/usr/bin/mirape-session' "$BUILD"
+grep -q 'mirape/mirape-session-inner config/includes.chroot/usr/lib/miraos/mirape-session-inner' "$BUILD"
+grep -q 'mirape/mirape-launcher config/includes.chroot/usr/bin/mirape-launcher' "$BUILD"
+grep -q 'exec /usr/bin/python3 /usr/lib/miraos/mirape-shell.py' config/includes.chroot/usr/bin/mirape-shell
+grep -q '/usr/bin/mirape-shell' mirape/mirape-session-inner
+
+# Runtime packages required by the session and its display manager.
+for package in live-boot live-config live-config-systemd user-setup lightdm openbox xorg \
+               dbus-daemon dbus-x11 python3 python3-tk pcmanfm xterm network-manager \
+               console-setup pipewire-pulse xdg-utils; do
+  grep -qx "$package" "$PACKAGES" || {
+    echo "Missing required boot/session package: $package" >&2
+    exit 1
+  }
+done
+
+for file in "$HOOK" "$LIVE_USER" "$LIGHTDM" "$LIGHTDM_ORDER" "$SESSION" \
+            mirape/mirape-session mirape/mirape-session-inner mirape/mirape-launcher; do
+  [[ -f "$file" ]] || { echo "Missing boot/session file: $file" >&2; exit 1; }
+done
+
+sh -n "$HOOK" mirape/mirape-session mirape/mirape-session-inner mirape/mirape-launcher
+python3 - <<'PY'
+import configparser
+from pathlib import Path
+root = Path.cwd()
+lightdm = configparser.ConfigParser()
+lightdm.read(root / 'config/includes.chroot/etc/lightdm/lightdm.conf.d/50-miraos.conf')
+assert lightdm.get('Seat:*', 'autologin-user') == 'mira'
+assert lightdm.get('Seat:*', 'user-session') == 'mirape'
+order = (root / 'config/includes.chroot/etc/systemd/system/lightdm.service.d/10-miraos-live-user.conf').read_text()
+assert 'After=live-config.service' in order
+session = configparser.ConfigParser(interpolation=None)
+session.read(root / 'config/includes.chroot/usr/share/xsessions/mirape.desktop')
+assert session.get('Desktop Entry', 'Exec') == '/usr/bin/mirape-session'
+print('LightDM and Mirape session metadata: OK')
+PY
+
+echo 'Boot configuration checks passed: hybrid BIOS/UEFI settings, live user creation and ordering, LightDM, session chain and required packages.'
+
+
+========================================================================================
+FILE: scripts/check-hardware.sh
+========================================================================================
+#!/usr/bin/env bash
+set -u
+printf 'MIRAOS hardware report\n======================\n'
+printf 'Kernel: '; uname -srmo
+printf 'CPU: '; awk -F: '/model name/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null || true
+printf 'Memory: '; awk '/MemTotal/{printf "%.1f GiB\n", $2/1048576}' /proc/meminfo 2>/dev/null || true
+printf '\nGraphics devices:\n'
+if [[ -d /dev/dri ]]; then ls -l /dev/dri; else echo 'No DRM device nodes'; fi
+printf '\nDisplay server:\n'
+printf 'DISPLAY=%s WAYLAND_DISPLAY=%s\n' "${DISPLAY:-unset}" "${WAYLAND_DISPLAY:-unset}"
+if command -v xrandr >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then xrandr --query 2>/dev/null | sed -n '1,16p'; fi
+printf '\nInput devices:\n'
+if compgen -G '/dev/input/event*' >/dev/null; then ls -l /dev/input/event*; else echo 'No /dev/input/event* devices'; fi
+printf '\nNetwork:\n'
+if command -v nmcli >/dev/null 2>&1; then nmcli -t -f DEVICE,TYPE,STATE device status; else echo 'NetworkManager CLI unavailable'; fi
+printf '\nAudio:\n'
+if command -v wpctl >/dev/null 2>&1; then wpctl status 2>/dev/null | sed -n '1,24p'; elif command -v pactl >/dev/null 2>&1; then pactl info 2>/dev/null | sed -n '1,12p'; else echo 'No PipeWire/PulseAudio CLI'; fi
+printf '\nKernel graphics/input messages:\n'
+dmesg 2>/dev/null | grep -Ei 'drm|i915|framebuffer|input:' | tail -n 18 || true
+printf '\nReport complete. This command does not modify disks or boot settings.\n'
+
+
+========================================================================================
+FILE: scripts/check-mirape.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+command -v python3 >/dev/null 2>&1 || { echo 'python3 is required for Mirape checks.' >&2; exit 1; }
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile mirape/mirape-shell.py
+python3 - <<'PY'
+import ast
+import configparser
+import pathlib
+import xml.etree.ElementTree as ET
+
+root = pathlib.Path.cwd()
+ast.parse((root / "mirape/mirape-shell.py").read_text(encoding="utf-8"))
+ET.parse(root / "assets/mirape/rc.xml")
+entry = configparser.ConfigParser(interpolation=None)
+entry.read(root / "config/includes.chroot/usr/share/xsessions/mirape.desktop")
+assert entry.get("Desktop Entry", "Name") == "Mirape"
+assert entry.get("Desktop Entry", "Exec") == "/usr/bin/mirape-session"
+lightdm = (root / "config/includes.chroot/etc/lightdm/lightdm.conf.d/50-miraos.conf").read_text()
+assert "user-session=mirape" in lightdm
+packages = [line.strip().split()[0] for line in (root / "config/package-lists/miraos.list.chroot").read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
+assert not any(name.startswith("xfce") for name in packages), "XFCE package found in live-build list"
+required = [
+    "config/includes.chroot/usr/bin/mirape-shell",
+    "config/includes.chroot/usr/share/xsessions/mirape.desktop",
+    "config/includes.chroot/usr/local/bin/mira-first-run",
+    "assets/mirape/openbox-3/themerc",
+]
+for name in required:
+    assert (root / name).is_file(), f"missing Mirape asset: {name}"
+for name in ["mirape-session", "mirape-session-inner", "mirape-launcher"]:
+    path = root / "mirape" / name
+    assert path.is_file() and path.stat().st_mode & 0o111, f"not executable: {path}"
+print("Mirape validation passed: Python, Openbox XML/theme, LightDM session, package list and launcher assets.")
+PY
+
+if command -v xvfb-run >/dev/null 2>&1; then
+  xvfb-run -a python3 scripts/test-mirape-ui.py
+else
+  echo "SKIP: xvfb-run is unavailable; graphical smoke test not run."
+fi
+
+
+========================================================================================
+FILE: scripts/cloud-build.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Run inside the Codespace with: sudo scripts/cloud-build.sh" >&2
+  exit 1
+fi
+
+scripts/cloud-preflight.sh
+printf '\n[1/3] Running Rust, Mirape, and boot-source checks...\n'
+scripts/build-all.sh
+printf '\n[2/3] Building the Debian Live ISO...\n'
+scripts/build-iso.sh --skip-cargo
+printf '\n[3/3] Verifying the resulting BIOS/UEFI ISO boot catalog...\n'
+scripts/verify-iso.sh
+
+printf '\nMIRAOS cloud build completed.\n'
+printf 'ISO: %s\n' "$ROOT/dist/MIRAOS-0.4.2-amd64.iso"
+printf 'SHA256: %s\n' "$ROOT/dist/MIRAOS-0.4.2-amd64.iso.sha256"
+printf 'The ISO still needs a real USB boot test on hardware.\n'
+
+
+========================================================================================
+FILE: scripts/cloud-preflight.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+fail() { echo "PREFLIGHT ERROR: $*" >&2; exit 1; }
+warn() { echo "PREFLIGHT WARNING: $*" >&2; }
+
+[[ "$(uname -m)" == "x86_64" ]] || fail "MIRAOS ISO target is amd64; this machine is $(uname -m)."
+[[ "$EUID" -eq 0 ]] || fail "Run this preflight as root inside the Codespace: sudo scripts/cloud-preflight.sh"
+
+for tool in cargo rustc lb debootstrap xorriso chroot mount umount df; do
+  command -v "$tool" >/dev/null 2>&1 || fail "Missing required command: $tool. Run scripts/cloud-setup-codespaces.sh."
+done
+
+RUSTC_VERSION="$(rustc --version | awk '{print $2}')"
+dpkg --compare-versions "$RUSTC_VERSION" ge 1.85.0 || fail "Rust 1.85+ required; found $RUSTC_VERSION."
+
+AVAILABLE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
+AVAILABLE_GB=$((AVAILABLE_KB / 1024 / 1024))
+if (( AVAILABLE_GB < 28 )); then
+  fail "Only ${AVAILABLE_GB} GiB free. MIRAOS ISO build needs at least 28 GiB free; choose a Codespace with more storage."
+fi
+
+# live-build/debootstrap need privileged mount operations inside the build
+# environment. Test a tiny temporary tmpfs before downloading/building Debian.
+TMP="$(mktemp -d)"
+cleanup() {
+  if mountpoint -q "$TMP/mnt" 2>/dev/null; then umount "$TMP/mnt" || true; fi
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+mkdir "$TMP/mnt"
+if ! mount -t tmpfs -o size=1m tmpfs "$TMP/mnt" 2>/dev/null; then
+  fail "This Codespace does not allow the mount capability required by live-build. Use a full cloud Linux VM with root and mount privileges; do not try to work around the container restrictions."
+fi
+umount "$TMP/mnt"
+
+printf 'Cloud build preflight passed.\n'
+printf 'Architecture: %s\n' "$(uname -m)"
+printf 'Free disk: %s GiB\n' "$AVAILABLE_GB"
+printf 'Rust: %s\n' "$(rustc --version)"
+printf 'live-build: %s\n' "$(lb --version | head -n 1)"
+printf 'Mount capability: available\n'
+printf 'No QEMU or VirtualBox is used by this build workflow.\n'
+
+
+========================================================================================
+FILE: scripts/cloud-setup-codespaces.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [[ "$(uname -m)" != "x86_64" ]]; then
+  echo "ERROR: MIRAOS ISO build currently targets amd64; this Codespace is $(uname -m)." >&2
+  exit 1
+fi
+
+if [[ "$EUID" -eq 0 ]]; then
+  SUDO=()
+else
+  command -v sudo >/dev/null 2>&1 || { echo "ERROR: sudo is required to install cloud build tools." >&2; exit 1; }
+  SUDO=(sudo)
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+"${SUDO[@]}" apt-get update
+"${SUDO[@]}" apt-get install -y --no-install-recommends \
+  build-essential rustc cargo \
+  live-build debootstrap xorriso \
+  grub-pc-bin grub-efi-amd64-bin syslinux-common syslinux-utils isolinux \
+  mtools squashfs-tools cpio rsync dosfstools \
+  python3 python3-tk xvfb xauth \
+  file curl git ca-certificates xz-utils gzip \
+  libcap2-bin procps util-linux sudo
+
+RUSTC_VERSION="$(rustc --version | awk '{print $2}')"
+if ! dpkg --compare-versions "$RUSTC_VERSION" ge 1.85.0; then
+  echo "ERROR: Rust 1.85 or newer is required; found $RUSTC_VERSION." >&2
+  exit 1
+fi
+
+chmod +x scripts/*.sh
+printf '\nMIRAOS cloud toolchain is ready.\n'
+printf 'Rust: '; rustc --version
+printf 'Cargo: '; cargo --version
+printf 'live-build: '; lb --version | head -n 1
+printf '\nNext: run scripts/cloud-preflight.sh, then scripts/cloud-build.sh.\n'
+
+
+========================================================================================
+FILE: scripts/mira-compat.sh
+========================================================================================
+#!/usr/bin/env bash
+# Per-application distro compatibility using Distrobox + Podman.
+set -Eeuo pipefail
+usage(){ cat <<'HELP'
+MIRA compatibility layer
+  mira-compat create <debian|ubuntu|fedora|opensuse|arch> <app-id>
+  mira-compat install <debian|ubuntu|fedora|opensuse|arch> <app-id> <local-package-file>
+  mira-compat enter <app-id>
+  mira-compat remove <app-id>
+  mira-compat list
+
+Each app ID gets a separate Distrobox container. Supported local package formats:
+.deb (Debian/Ubuntu), .rpm (Fedora/openSUSE), .pkg.tar.* (Arch). This improves compatibility,
+but cannot guarantee every package works on every hardware/architecture.
+HELP
+}
+[[ $# -ge 1 ]] || { usage; exit 2; }
+cmd=$1; shift
+safe(){ [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$ ]]; }
+image_for(){ case "$1" in debian) printf '%s' debian:stable;; ubuntu) printf '%s' ubuntu:24.04;; fedora) printf '%s' fedora:latest;; opensuse) printf '%s' opensuse/tumbleweed:latest;; arch) printf '%s' archlinux:latest;; *) echo 'Supported bases: debian, ubuntu, fedora, opensuse, arch' >&2; return 2;; esac; }
+need_distrobox(){ command -v distrobox >/dev/null || { echo 'Install distrobox and podman first.' >&2; exit 1; }; }
+container_name(){ printf 'mira-%s' "${1//[^A-Za-z0-9_.-]/-}"; }
+create_box(){
+  local distro=$1 app=$2 image app_home
+  need_distrobox
+  image=$(image_for "$distro")
+  app_home="$HOME/.local/share/miraos/containers/$app/home"
+  mkdir -p "$app_home/.cache"
+  # Dedicated home and a read-only package staging mount per app. Distrobox is a compatibility layer, not a security sandbox.
+  distrobox create --name "$(container_name "$app")" --image "$image" --home "$app_home" --volume "$app_home/.cache:/mira-packages:ro" --yes
+}
+case "$cmd" in
+ create)
+   [[ $# -eq 2 ]] || { usage; exit 2; }; distro=$1; app=$2; safe "$app" || { echo 'Invalid app id' >&2; exit 2; }
+   create_box "$distro" "$app"; echo "Created container $(container_name "$app")" ;;
+ install)
+   [[ $# -eq 3 ]] || { usage; exit 2; }; distro=$1; app=$2; file=$3; safe "$app" || { echo 'Invalid app id' >&2; exit 2; }; [[ -f "$file" ]] || { echo "Package file not found: $file" >&2; exit 2; }
+   case "$distro:$file" in debian:*.deb|ubuntu:*.deb) installer=deb;; fedora:*.rpm) installer=rpm;; opensuse:*.rpm) installer=opensuse;; arch:*.pkg.tar.*) installer=arch;; *) echo 'Package extension does not match selected distro.' >&2; exit 2;; esac
+   name=$(container_name "$app"); need_distrobox
+   if ! distrobox list | grep -Fq "$name"; then create_box "$distro" "$app"; fi
+   dest_dir="$HOME/.local/share/miraos/containers/$app/home/.cache"; mkdir -p "$dest_dir"; dest="$dest_dir/$(basename "$file")"; cp -- "$file" "$dest"; container_dest="/mira-packages/$(basename "$file")"
+   case "$installer" in
+     deb) distrobox enter --name "$name" -- sudo apt-get update; distrobox enter --name "$name" -- sudo apt-get install -y "$container_dest" ;;
+     opensuse) distrobox enter --name "$name" -- sudo zypper --non-interactive install "$container_dest" ;;
+     rpm) distrobox enter --name "$name" -- sudo dnf install -y "$container_dest" ;;
+     arch) distrobox enter --name "$name" -- sudo pacman -U --noconfirm "$container_dest" ;;
+   esac
+   echo "Installed inside isolated container $name. Start its shell with: mira-compat enter $app" ;;
+ enter)
+   [[ $# -eq 1 ]] || { usage; exit 2; }; app=$1; safe "$app" || exit 2; need_distrobox; exec distrobox enter --name "$(container_name "$app")" ;;
+ remove)
+   [[ $# -eq 1 ]] || { usage; exit 2; }; app=$1; safe "$app" || exit 2; need_distrobox; distrobox rm --name "$(container_name "$app")" --force; echo "Container removed. App data remains under ~/.local/share/miraos/containers/$app; delete it manually only if you no longer need it." ;;
+ list) need_distrobox; exec distrobox list ;;
+ *) usage; exit 2;;
+esac
+
+
+========================================================================================
+FILE: scripts/mira-first-run.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+MARKER="${HOME}/.config/miraos/first-run-complete"
+[[ -e "$MARKER" ]] && exit 0
+mkdir -p "$(dirname "$MARKER")"
+choice="no"
+if command -v zenity >/dev/null 2>&1; then
+  if zenity --question --title='Welcome to MIRAOS' --text='Would you like to configure the optional local MIRA AI assistant? Ollama must be installed separately by an administrator; the model download will require your approval and uses extra disk space and memory.' --ok-label='Install AI' --cancel-label='Not now'; then choice=yes; fi
+else
+  printf 'Install optional local AI assistant? This downloads a model and uses extra disk/RAM. [y/N] '
+  read -r answer || true
+  [[ "${answer:-}" =~ ^[Yy]$ ]] && choice=yes
+fi
+if [[ "$choice" == yes ]]; then
+  if command -v ollama >/dev/null 2>&1; then
+    if command -v zenity >/dev/null 2>&1; then
+      if zenity --question --title='MIRA AI model' --text='Download the lightweight Qwen 2.5 0.5B model (several hundred MB)?'; then xterm -T 'MIRA AI setup' -e mira-ai setup qwen2.5:0.5b; fi
+    else
+      mira-ai setup qwen2.5:0.5b || true
+    fi
+  else
+    if command -v zenity >/dev/null 2>&1; then
+      zenity --info --title='MIRA AI' --text='Ollama is not included in MIRAOS and is not installed. Ask an administrator to install the runtime, then run mira-ai setup. No model was downloaded.' || true
+    else
+      echo 'Ollama is not included. Ask an administrator to install it, then run mira-ai setup. No model was downloaded.'
+    fi
+  fi
+fi
+# Flathub is opt-in via first-run prompt; no apps are installed automatically.
+if command -v flatpak >/dev/null 2>&1 && command -v zenity >/dev/null 2>&1; then
+  if zenity --question --title='MIRA Store' --text='Enable Flathub so MIRA Store can browse thousands of real applications?'; then
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    mira-store sync || true
+  fi
+fi
+touch "$MARKER"
+
+
+========================================================================================
+FILE: scripts/mira-store-gui.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+command -v zenity >/dev/null || { echo 'zenity is required for the graphical store'; exit 1; }
+if ! mira-store list --machine >/dev/null 2>&1; then
+  zenity --question --title='MIRA Store' --text='The app catalogue is not ready. Sync Flathub now?' || exit 0
+  mira-store sync || { zenity --error --text='Could not sync the app catalogue.'; exit 1; }
+fi
+rows="$(mira-store list --machine --limit 2500)"
+[[ -n "$rows" ]] || { zenity --info --text='No applications were returned by the enabled repository.'; exit 0; }
+selected="$(printf '%s\n' "$rows" | zenity --list --title='MIRA Store' --text='Choose an application to install. Flatpak keeps app permissions and app data separated.' --width=950 --height=680 --column='Application ID' --column='Name' --search-column=2 --print-column=1 --separator='' )" || exit 0
+[[ -n "$selected" ]] || exit 0
+if zenity --question --title='Install application' --text="Install $selected from Flathub?"; then
+  xterm -T "Installing $selected" -e mira-store install "$selected"
+fi
+
+
+========================================================================================
+FILE: scripts/test-mirape-ui.py
+========================================================================================
+#!/usr/bin/env python3
+"""Headless Tk/Openbox smoke test for the Mirape shell."""
+from __future__ import annotations
+
+import importlib.util
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+MODULE_PATH = ROOT / "mirape" / "mirape-shell.py"
+TEMP = tempfile.TemporaryDirectory(prefix="mirape-smoke-")
+temp_path = pathlib.Path(TEMP.name)
+
+# Stage the exact theme path used inside the ISO, without changing the host.
+theme_dir = temp_path / "themes" / "Mirape" / "openbox-3"
+theme_dir.mkdir(parents=True)
+shutil.copy2(ROOT / "assets/mirape/openbox-3/themerc", theme_dir / "themerc")
+os.environ["XDG_DATA_HOME"] = str(temp_path)
+os.environ["XDG_CONFIG_HOME"] = str(temp_path / "config")
+
+wm: subprocess.Popen[str] | None = None
+wm_log = ""
+if shutil.which("openbox"):
+    wm = subprocess.Popen(
+        ["openbox", "--config-file", str(ROOT / "assets/mirape/rc.xml"), "--sm-disable"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    time.sleep(0.7)
+    if wm.poll() is not None:
+        output = wm.stdout.read() if wm.stdout else ""
+        raise SystemExit(f"Openbox exited during startup:\n{output}")
+
+spec = importlib.util.spec_from_file_location("mirape_shell", MODULE_PATH)
+if spec is None or spec.loader is None:
+    raise SystemExit("Could not load Mirape shell module")
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+
+shell = module.MirapeShell()
+try:
+    shell.root.update()
+    assert shell.canvas.winfo_exists()
+    assert shell.panel.winfo_exists()
+
+    # Every pinned card has exactly five tagged canvas items. This catches a
+    # regression where a broad tail slice accidentally tagged the prior card.
+    for app in module.APPS:
+        tagged = shell.canvas.find_withtag(f"app:{app['id']}")
+        assert len(tagged) == 5, (app["id"], tagged)
+
+    discovered = shell._discover_desktop_apps()
+    assert isinstance(discovered, list)
+    assert all(app.get("id") and app.get("name") and app.get("cmd") for app in discovered)
+
+    shell.open_launcher()
+    shell.root.update()
+    assert shell.launcher is not None and shell.launcher.winfo_exists()
+
+    shell.open_settings()
+    shell.root.update()
+    assert shell.settings is not None and shell.settings.winfo_exists()
+    shell._set_accent("#78a8ff")
+    assert shell.accent_path.read_text(encoding="utf-8").strip() == "#78a8ff"
+    assert shell._load_accent() == "#78a8ff"
+
+    shell.open_power_menu()
+    shell.root.update()
+
+    shell.close_popups()
+    shell.root.update()
+    assert shell.launcher is None and shell.settings is None
+
+    shell.root.after(30, shell.root.quit)
+    shell.run()
+finally:
+    try:
+        shell.root.destroy()
+    except Exception:
+        pass
+    if wm is not None:
+        wm.terminate()
+        try:
+            wm_log = wm.communicate(timeout=2)[0] or ""
+        except subprocess.TimeoutExpired:
+            wm.kill()
+            wm_log = wm.communicate()[0] or ""
+        if "Unable to load the theme 'Mirape'" in wm_log:
+            raise SystemExit(f"Openbox could not load the Mirape theme:\n{wm_log}")
+    TEMP.cleanup()
+
+print(f"Mirape UI smoke test passed; discovered {len(discovered)} desktop launchers.")
+if wm is None:
+    print("Openbox is not installed on the test host; window-manager integration was skipped.")
+
+
+========================================================================================
+FILE: scripts/verify-iso.sh
+========================================================================================
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ISO="${1:-$ROOT/dist/MIRAOS-0.4.2-amd64.iso}"
+[[ -f "$ISO" ]] || { echo "ISO not found: $ISO" >&2; exit 1; }
+command -v xorriso >/dev/null 2>&1 || { echo "xorriso is required" >&2; exit 1; }
+
+if command -v file >/dev/null 2>&1; then file "$ISO"; fi
+REPORT="$(xorriso -indev "$ISO" -report_el_torito plain 2>&1)" || {
+  printf '%s\n' "$REPORT" >&2
+  echo "Could not read the ISO El Torito boot catalog." >&2
+  exit 1
+}
+printf '%s\n' "$REPORT"
+
+# A hybrid image intended for old BIOS and UEFI systems must expose both entries.
+printf '%s\n' "$REPORT" | grep -Eiq 'El Torito image[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+BIOS' || {
+  echo "ERROR: BIOS El Torito boot entry is missing." >&2
+  exit 1
+}
+printf '%s\n' "$REPORT" | grep -Eiq 'El Torito image[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI' || {
+  echo "ERROR: UEFI El Torito boot entry is missing." >&2
+  exit 1
+}
+
+xorriso -indev "$ISO" -report_system_area plain 2>&1
+sha256sum "$ISO"
+echo "ISO boot catalog check passed (BIOS + UEFI). USB boot still requires a real-hardware test."
+
+
+========================================================================================
+FILE: ui-compositor/Cargo.toml
+========================================================================================
+[package]
+name = "ui-compositor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+
+========================================================================================
+FILE: ui-compositor/src/main.rs
+========================================================================================
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufRead, Read, Seek, SeekFrom, Write};
+use std::os::fd::AsRawFd;
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::os::raw::{c_int, c_long, c_ulong};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] struct Rect { x:i32, y:i32, w:i32, h:i32 }
+impl Rect { fn contains(self,x:i32,y:i32)->bool{x>=self.x&&y>=self.y&&x<self.x+self.w&&y<self.y+self.h} fn intersect(self,o:Rect)->Option<Rect>{let x=self.x.max(o.x);let y=self.y.max(o.y);let r=(self.x+self.w).min(o.x+o.w);let b=(self.y+self.h).min(o.y+o.h);if r<=x||b<=y{None}else{Some(Rect{x,y,w:r-x,h:b-y})}} }
+struct Framebuffer { w:usize,h:usize,pixels:Vec<u32>,damage:Vec<Rect> }
+impl Framebuffer {
+ fn new(w:usize,h:usize)->Self{let w=w.clamp(320,4096);let h=h.clamp(200,4096);Self{w,h,pixels:vec![0xff000000;w*h],damage:Vec::new()}}
+ fn rect(&mut self,r:Rect,c:u32){if let Some(q)=r.intersect(Rect{x:0,y:0,w:self.w as i32,h:self.h as i32}){for y in q.y..q.y+q.h{for x in q.x..q.x+q.w{self.blend(x,y,c);}}self.damage.push(q);}}
+ fn blend(&mut self,x:i32,y:i32,c:u32){if x<0||y<0||x>=self.w as i32||y>=self.h as i32{return}let i=y as usize*self.w+x as usize;let a=(c>>24)&255; if a==255{self.pixels[i]=c;return}let d=self.pixels[i];let inv=255-a;let mut out=0xff000000;for shift in [16,8,0]{let s=(c>>shift)&255;let v=(d>>shift)&255;out|=((s*a+v*inv+127)/255)<<shift;}self.pixels[i]=out;}
+ fn border(&mut self,r:Rect,t:i32,c:u32){self.rect(Rect{x:r.x,y:r.y,w:r.w,h:t},c);self.rect(Rect{x:r.x,y:r.y+r.h-t,w:r.w,h:t},c);self.rect(Rect{x:r.x,y:r.y,w:t,h:r.h},c);self.rect(Rect{x:r.x+r.w-t,y:r.y,w:t,h:r.h},c);}
+ fn text(&mut self,x:i32,y:i32,s:&str,c:u32,scale:i32){let mut px=x;for ch in s.chars(){let rows=glyph(ch);for (yy,row) in rows.iter().enumerate(){for xx in 0..5{if row&(1<<(4-xx))!=0{self.rect(Rect{x:px+xx*scale,y:y+yy as i32*scale,w:scale,h:scale},c);}}}px+=6*scale;}}
+ fn ppm(&self,path:&str)->io::Result<()>{let mut f=File::create(path)?;write!(f,"P6\n{} {}\n255\n",self.w,self.h)?;for p in &self.pixels{f.write_all(&[((p>>16)&255)as u8,((p>>8)&255)as u8,(p&255)as u8])?;}Ok(())}
+ fn bmp(&self,path:&str)->io::Result<()>{let mut f=File::create(path)?;let data=(self.w*self.h*4)as u32;f.write_all(b"BM")?;f.write_all(&(54u32+data).to_le_bytes())?;f.write_all(&[0;4])?;f.write_all(&54u32.to_le_bytes())?;f.write_all(&40u32.to_le_bytes())?;f.write_all(&(self.w as i32).to_le_bytes())?;f.write_all(&(self.h as i32).to_le_bytes())?;f.write_all(&1u16.to_le_bytes())?;f.write_all(&32u16.to_le_bytes())?;f.write_all(&[0;24])?;for p in self.pixels.iter().rev(){f.write_all(&[(p&255)as u8,((p>>8)&255)as u8,((p>>16)&255)as u8,255])?;}Ok(())}
+ fn raw(&self,path:&str)->io::Result<()>{let mut f=File::create(path)?;for p in &self.pixels{f.write_all(&p.to_le_bytes())?;}Ok(())}
+}
+fn glyph(c:char)->[u8;7]{match c.to_ascii_uppercase(){'A'=>[14,17,17,31,17,17,17],'B'=>[30,17,17,30,17,17,30],'C'=>[14,17,16,16,16,17,14],'D'=>[30,17,17,17,17,17,30],'E'=>[31,16,16,30,16,16,31],'F'=>[31,16,16,30,16,16,16],'G'=>[14,17,16,23,17,17,15],'H'=>[17,17,17,31,17,17,17],'I'=>[14,4,4,4,4,4,14],'J'=>[7,2,2,2,18,18,12],'K'=>[17,18,20,24,20,18,17],'L'=>[16,16,16,16,16,16,31],'M'=>[17,27,21,21,17,17,17],'N'=>[17,25,21,19,17,17,17],'O'=>[14,17,17,17,17,17,14],'P'=>[30,17,17,30,16,16,16],'Q'=>[14,17,17,17,21,18,13],'R'=>[30,17,17,30,20,18,17],'S'=>[15,16,16,14,1,1,30],'T'=>[31,4,4,4,4,4,4],'U'=>[17,17,17,17,17,17,14],'V'=>[17,17,17,17,17,10,4],'W'=>[17,17,17,21,21,21,10],'X'=>[17,17,10,4,10,17,17],'Y'=>[17,17,10,4,4,4,4],'Z'=>[31,1,2,4,8,16,31],'0'=>[14,17,19,21,25,17,14],'1'=>[4,12,4,4,4,4,14],'2'=>[14,17,1,2,4,8,31],'3'=>[30,1,1,14,1,1,30],'4'=>[2,6,10,18,31,2,2],'5'=>[31,16,16,30,1,1,30],'6'=>[14,16,16,30,17,17,14],'7'=>[31,1,2,4,8,8,8],'8'=>[14,17,17,14,17,17,14],'9'=>[14,17,17,15,1,1,14],':'=>[0,4,4,0,4,4,0],'.'=>[0,0,0,0,0,4,4],'-'=>[0,0,0,31,0,0,0],'/'=>[1,2,2,4,8,8,16],' '=>[0;7],_=>[31,17,1,2,4,0,4]}}
+#[derive(Clone)] struct Window { title:String, rect:Rect, color:u32, minimized:bool }
+struct WindowManager { windows:Vec<Window>, focus:usize, start:bool, cursor:(i32,i32), dragging:Option<(usize,i32,i32)>, taskbar_top:i32 }
+impl WindowManager {
+ fn new(height:i32)->Self{Self{windows:vec![Window{title:"FILE EXPLORER".into(),rect:Rect{x:90,y:80,w:390,h:260},color:0xfff2f4f8,minimized:false},Window{title:"SYSTEM SETTINGS".into(),rect:Rect{x:270,y:155,w:390,h:245},color:0xfff8f8fb,minimized:false}],focus:1,start:false,cursor:(60,60),dragging:None,taskbar_top:height-42}}
+ fn focus_at(&mut self,x:i32,y:i32)->Option<usize>{for i in (0..self.windows.len()).rev(){if !self.windows[i].minimized&&self.windows[i].rect.contains(x,y){let win=self.windows.remove(i);self.windows.push(win);self.focus=self.windows.len()-1;return Some(self.focus)}}None}
+ fn open_app(&mut self,index:usize){
+  let (title,color)=match index{0=>("FILE EXPLORER",0xfff2f4f8),1=>("WEB BROWSER",0xfff8f8fb),2=>("SYSTEM SETTINGS",0xfff8f8fb),3=>("POWER OPTIONS",0xfff8f8fb),_=>("TRASH",0xfff2f4f8)};
+  if self.windows.len()>=10 {return}
+  let offset=(self.windows.len() as i32*24)%120;
+  self.windows.push(Window{title:title.into(),rect:Rect{x:100+offset,y:70+offset/2,w:500,h:340},color,minimized:false});
+  self.focus=self.windows.len()-1;
+ }
+ fn click(&mut self,x:i32,y:i32){
+  self.cursor=(x,y);
+  if self.start {
+   let h=self.taskbar_top+42; let sy=h-350;
+   if x>=25&&x<325&&y>=sy+65&&y<sy+65+4*54 {let app=((y-(sy+65))/54) as usize;self.start=false;self.open_app(app);}
+   else {self.start=false;}
+   return;
+  }
+  if y>=self.taskbar_top && x<110 {self.start=true;return}
+  if let Some(i)=self.focus_at(x,y){let r=self.windows[i].rect;if y<r.y+30{if x>r.x+r.w-26{self.windows.remove(i);if self.windows.is_empty(){self.focus=0}else{self.focus=self.focus.min(self.windows.len()-1)}}else if x>r.x+r.w-49{self.windows[i].minimized=true;}else{self.dragging=Some((i,x-r.x,y-r.y));}}return;}
+  // Desktop shortcut grid: Files, Browser, Settings, Trash.
+  if y>=85&&y<145&&x>=30&&x<180 {self.open_app(if x<105{0}else{1});return}
+  if y>=177&&y<237&&x>=30&&x<180 {self.open_app(if x<105{2}else{4});return}
+ }
+ fn pointer_move(&mut self,dx:i32,dy:i32,max_w:i32,max_h:i32){
+  self.cursor.0=(self.cursor.0+dx).clamp(0,max_w.saturating_sub(1));
+  self.cursor.1=(self.cursor.1+dy).clamp(0,max_h.saturating_sub(1));
+  if let Some((i,ox,oy))=self.dragging { if let Some(win)=self.windows.get_mut(i) { win.rect.x=(self.cursor.0-ox).clamp(0,max_w.saturating_sub(win.rect.w).max(0)); win.rect.y=(self.cursor.1-oy).clamp(0,max_h.saturating_sub(win.rect.h).max(0)); } }
+ }
+ fn pointer_button(&mut self,down:bool){ if down { self.click(self.cursor.0,self.cursor.1); } else { self.dragging=None; } }
+ fn command(&mut self,line:&str)->bool{let p:Vec<&str>=line.split_whitespace().collect();match p.first().copied().unwrap_or(""){ "quit"=>return false,"start"|"toggle"=>self.start=!self.start,"focus"=>if let Some(n)=p.get(1).and_then(|v|v.parse::<usize>().ok()){if n<self.windows.len(){let mut win=self.windows.remove(n);win.minimized=false;self.windows.push(win);self.focus=self.windows.len()-1}},"move"=>if p.len()>=3{if let(Ok(x),Ok(y))=(p[1].parse(),p[2].parse()){self.cursor=(x,y);if let Some((i,dx,dy))=self.dragging{self.windows[i].rect.x=x-dx;self.windows[i].rect.y=y-dy;}}},"release"=>self.dragging=None,"click"=>if p.len()>=3{if let(Ok(x),Ok(y))=(p[1].parse(),p[2].parse()){self.click(x,y)}},"minimize"=>if let Some(w)=self.windows.get_mut(self.focus){w.minimized=true},"restore"=>if let Some(w)=self.windows.get_mut(self.focus){w.minimized=false},_=>eprintln!("unknown command: {line}")}true}
+}
+trait Backend { fn present(&mut self,fb:&Framebuffer)->io::Result<()>; fn label(&self)->&str; }
+struct SnapshotBackend { path:String,format:String }
+impl Backend for SnapshotBackend{
+ fn present(&mut self,fb:&Framebuffer)->io::Result<()>{match self.format.as_str(){"bmp"=>fb.bmp(&self.path),"raw"=>fb.raw(&self.path),_=>fb.ppm(&self.path)}}
+ fn label(&self)->&str{&self.path}
+}
+
+#[repr(C)]
+#[derive(Clone,Copy,Default)]
+struct FbBitfield { offset:u32, length:u32, msb_right:u32 }
+#[repr(C)]
+#[derive(Clone,Copy,Default)]
+struct FbVarScreeninfo {
+ xres:u32,yres:u32,xres_virtual:u32,yres_virtual:u32,xoffset:u32,yoffset:u32,
+ bits_per_pixel:u32,grayscale:u32,red:FbBitfield,green:FbBitfield,blue:FbBitfield,transp:FbBitfield,
+ nonstd:u32,activate:u32,height:u32,width:u32,accel_flags:u32,pixclock:u32,left_margin:u32,right_margin:u32,
+ upper_margin:u32,lower_margin:u32,hsync_len:u32,vsync_len:u32,sync:u32,vmode:u32,rotate:u32,colorspace:u32,
+ reserved:[u32;4],
+}
+#[repr(C)]
+#[derive(Clone,Copy)]
+struct FbFixScreeninfo {
+ id:[u8;16],smem_start:c_ulong,smem_len:u32,kind:u32,type_aux:u32,visual:u32,
+ xpanstep:u16,ypanstep:u16,ywrapstep:u16,line_length:u32,mmio_start:c_ulong,mmio_len:u32,
+ accel:u32,capabilities:u16,reserved:[u16;2],
+}
+impl Default for FbFixScreeninfo { fn default()->Self{unsafe{std::mem::zeroed()}} }
+#[cfg(target_os="linux")]
+unsafe extern "C" { fn ioctl(fd:c_int,request:c_ulong,...)->c_int; }
+
+struct FbdevBackend { file:File, var:FbVarScreeninfo, fix:FbFixScreeninfo, path:String, width:usize, height:usize }
+impl FbdevBackend {
+ fn open(path:&str)->io::Result<Self>{
+  let file=OpenOptions::new().read(true).write(true).open(path)?;
+  let mut var=FbVarScreeninfo::default(); let mut fix=FbFixScreeninfo::default();
+  #[cfg(target_os="linux")]
+  unsafe {
+   if ioctl(file.as_raw_fd(),0x4600,&mut var as *mut FbVarScreeninfo)<0 { return Err(io::Error::last_os_error()); }
+   if ioctl(file.as_raw_fd(),0x4602,&mut fix as *mut FbFixScreeninfo)<0 { return Err(io::Error::last_os_error()); }
+  }
+  #[cfg(not(target_os="linux"))]
+  return Err(io::Error::new(io::ErrorKind::Unsupported,"fbdev is Linux-only"));
+  if var.xres==0||var.yres==0||var.xres>4096||var.yres>4096 { return Err(io::Error::new(io::ErrorKind::InvalidData,format!("unsupported framebuffer geometry {}x{}",var.xres,var.yres))); }
+  if !matches!(var.bits_per_pixel,16|24|32) { return Err(io::Error::new(io::ErrorKind::Unsupported,format!("{} bits-per-pixel is unsupported (use 16, 24 or 32)",var.bits_per_pixel))); }
+  let bytes=((var.bits_per_pixel+7)/8) as usize;
+  if (fix.line_length as usize) < (var.xres_virtual as usize*bytes) || var.xoffset.saturating_add(var.xres)>var.xres_virtual || var.yoffset.saturating_add(var.yres)>var.yres_virtual { return Err(io::Error::new(io::ErrorKind::InvalidData,"framebuffer virtual geometry or line_length is inconsistent")); }
+  if fix.visual!=2 { return Err(io::Error::new(io::ErrorKind::Unsupported,format!("framebuffer visual type {} is not true-colour",fix.visual))); }
+  Ok(Self{file,var,fix,path:path.to_owned(),width:var.xres as usize,height:var.yres as usize})
+ }
+ fn component(value:u8,bits:FbBitfield)->u32 {
+  if bits.length==0||bits.offset>=32{return 0}
+  let mask=if bits.length>=32 {u32::MAX} else {(1u32<<bits.length)-1};
+  (((value as u64*mask as u64+127)/255) as u32 & mask).wrapping_shl(bits.offset)
+ }
+ fn pack(&self,p:u32)->u32 {
+  let r=((p>>16)&255) as u8; let g=((p>>8)&255) as u8; let b=(p&255) as u8;
+  Self::component(r,self.var.red)|Self::component(g,self.var.green)|Self::component(b,self.var.blue)|Self::component(255,self.var.transp)
+ }
+}
+impl Backend for FbdevBackend {
+ fn present(&mut self,fb:&Framebuffer)->io::Result<()> {
+  let bytes=((self.var.bits_per_pixel+7)/8) as usize;
+  let stride=self.fix.line_length as usize;
+  let mut image=vec![0u8;stride*fb.h];
+  let start=self.var.xoffset as usize*bytes;
+  for y in 0..fb.h {
+   let row_start=y*stride;
+   for x in 0..fb.w {
+    let px=self.pack(fb.pixels[y*fb.w+x]);
+    let encoded=px.to_le_bytes();
+    let at=row_start+start+x*bytes;
+    image[at..at+bytes].copy_from_slice(&encoded[..bytes]);
+   }
+  }
+  let offset=self.var.yoffset as u64*stride as u64;
+  self.file.seek(SeekFrom::Start(offset))?;
+  self.file.write_all(&image)?;
+  Ok(())
+ }
+ fn label(&self)->&str{&self.path}
+}
+
+#[derive(Clone,Copy,Debug)]
+enum PointerEvent { Move(i32,i32), Button(bool), ToggleStart, Escape, Enter }
+#[repr(C)]
+#[derive(Default)]
+struct LinuxInputEvent { seconds:c_long,microseconds:c_long,event_type:u16,code:u16,value:i32 }
+fn evdev_thread()->Receiver<PointerEvent>{
+ let(tx,rx)=mpsc::channel();
+ #[cfg(target_os="linux")]
+ if let Ok(entries)=std::fs::read_dir("/dev/input") {
+  for entry in entries.flatten(){
+   let path=entry.path();
+   if !path.file_name().and_then(|n|n.to_str()).map(|n|n.starts_with("event")).unwrap_or(false){continue}
+   let tx=tx.clone();
+   thread::spawn(move||{
+    let mut file=match OpenOptions::new().read(true).open(&path){Ok(f)=>f,Err(_)=>return};
+    loop {
+     let mut event=LinuxInputEvent::default();
+     let bytes=unsafe{std::slice::from_raw_parts_mut((&mut event as *mut LinuxInputEvent).cast::<u8>(),std::mem::size_of::<LinuxInputEvent>())};
+     if file.read_exact(bytes).is_err(){break}
+     let msg=match (event.event_type,event.code,event.value){
+      (2,0,v) if v!=0=>Some(PointerEvent::Move(v,0)),
+      (2,1,v) if v!=0=>Some(PointerEvent::Move(0,v)),
+      (1,0x110,1)=>Some(PointerEvent::Button(true)),
+      (1,0x110,0)=>Some(PointerEvent::Button(false)),
+      (1,125,1)=>Some(PointerEvent::ToggleStart),
+      (1,1,1)=>Some(PointerEvent::Escape),
+      (1,28,1)=>Some(PointerEvent::Enter),
+      (1,103,1)=>Some(PointerEvent::Move(0,-18)),
+      (1,108,1)=>Some(PointerEvent::Move(0,18)),
+      (1,105,1)=>Some(PointerEvent::Move(-18,0)),
+      (1,106,1)=>Some(PointerEvent::Move(18,0)),
+      _=>None,
+     };
+     if let Some(msg)=msg { if tx.send(msg).is_err(){break} }
+    }
+   });
+  }
+ }
+ drop(tx); rx
+}
+fn draw(f:&mut Framebuffer,wm:&WindowManager){let w=f.w as i32;let h=f.h as i32;
+ f.rect(Rect{x:0,y:0,w,h},0xff182b4b);for y in 0..h{let shade=(y*28/h)as u32;f.rect(Rect{x:0,y,w,h:1},0xff102040+shade*0x00010101);} // wallpaper gradient
+ f.text(28,24,"MIRAOS DESKTOP",0xffdceaff,2);
+ for (i,label) in ["FILES","BROWSER","SETTINGS","TRASH"].iter().enumerate(){let x=32+(i as i32%2)*76;let y=85+(i as i32/2)*92;f.rect(Rect{x:x+12,y,w:30,h:30},[0xff65a9e8,0xff42b7a5,0xffa58be8,0xffd5dce8][i]);f.border(Rect{x:x+12,y,w:30,h:30},1,0xffe8f0ff);f.text(x,y+38,label,0xffffffff,1);}
+ for (i,win) in wm.windows.iter().enumerate(){if win.minimized{continue}let r=win.rect;f.rect(Rect{x:r.x+5,y:r.y+7,w:r.w,h:r.h},0x66000000);f.rect(r,win.color);f.border(r,1,0xff69788e);f.rect(Rect{x:r.x,y:r.y,w:r.w,h:30},if i==wm.focus{0xff1768b5}else{0xff46566c});f.text(r.x+12,r.y+10,&win.title,0xffffffff,1);for (j,c) in [0xffd9e2ef,0xffe45e61].iter().enumerate(){f.rect(Rect{x:r.x+r.w-44+j as i32*21,y:r.y+7,w:14,h:14},*c);}let (heading,items)=match win.title.as_str(){"WEB BROWSER"=>("MIRA BROWSER",["HOME PAGE","BOOKMARKS","DOWNLOADS","NETWORK STATUS"]),"SYSTEM SETTINGS"=>("PERSONALIZATION     DISPLAY",["LIGHT THEME","RESOLUTION","SOUND","NETWORK"]),"POWER OPTIONS"=>("SYSTEM POWER",["LOCK SESSION","SUSPEND","RESTART","SHUT DOWN"]),"TRASH"=>("RECYCLE BIN",["EMPTY","DELETED ITEMS","RESTORE","PROPERTIES"]),_=>("QUICK ACCESS     RECENT FILES",["DOCUMENTS","DOWNLOADS","PICTURES","THIS PC"])};f.text(r.x+18,r.y+55,heading,0xff26374c,1);f.rect(Rect{x:r.x+18,y:r.y+80,w:r.w-36,h:1},0xffcbd3df);for row in 0..4{f.rect(Rect{x:r.x+20,y:r.y+98+row*27,w:18,h:18},if win.title=="SYSTEM SETTINGS"{0xff8ab9a4}else{0xff77a9d8});f.text(r.x+48,r.y+103+row*27,items[row as usize],0xff35465b,1);}}
+ if wm.start{let sy=h-350;f.rect(Rect{x:10,y:sy,w:340,h:320},0xf2263449);f.border(Rect{x:10,y:sy,w:340,h:320},1,0xff8294aa);f.text(30,sy+22,"APP LAUNCHER",0xffffffff,2);for (i,s) in ["FILE EXPLORER","WEB BROWSER","SYSTEM SETTINGS","POWER OPTIONS"].iter().enumerate(){f.rect(Rect{x:25,y:sy+65+i as i32*54,w:300,h:42},0xff334a68);f.text(42,sy+81+i as i32*54,s,0xffffffff,1);}}
+ f.rect(Rect{x:0,y:h-42,w,h:42},0xf20c1727);f.rect(Rect{x:0,y:h-42,w,h:1},0xff71839b);f.rect(Rect{x:12,y:h-34,w:92,h:27},0xff1768b5);f.text(29,h-26,"START",0xffffffff,1);f.text(125,h-26,"SEARCH   TASK VIEW",0xffdce6f4,1);let secs=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()%86400;let clock=format!("{:02}:{:02}",(secs/3600),(secs/60)%60);f.text(w-72,h-26,&clock,0xffffffff,1);
+ let (cx,cy)=wm.cursor;f.rect(Rect{x:cx,y:cy,w:2,h:17},0xffffffff);f.rect(Rect{x:cx,y:cy,w:9,h:2},0xffffffff);f.rect(Rect{x:cx+2,y:cy+3,w:2,h:8},0xffffffff);
+}
+fn input_thread()->Receiver<String>{let(tx,rx)=mpsc::channel();thread::spawn(move||{for line in io::stdin().lock().lines(){match line{Ok(s)=>if tx.send(s).is_err(){break},Err(_)=>break}}});rx}
+fn main()->Result<(),Box<dyn std::error::Error>>{
+ let a:Vec<String>=std::env::args().collect();
+ if a.iter().any(|s|s=="--help") { println!("ui-compositor [--demo|--interactive] [--backend snapshot|fbdev] [--device /dev/fb0] [--input-evdev] [--out FILE] [--format ppm|bmp|raw] [--width N --height N]\nInteractive commands: move X Y, release, focus N, click X Y, start, minimize, restore, quit. Linux evdev: mouse motion/buttons, arrows, Enter, Esc and Super toggle Start."); return Ok(()); }
+ let val=|key:&str,default:&str|a.windows(2).find(|w|w[0]==key).map(|w|w[1].as_str()).unwrap_or(default);
+ let backend_kind=val("--backend","snapshot");
+ let mut fbdev=if backend_kind=="fbdev" {Some(FbdevBackend::open(val("--device","/dev/fb0"))?)} else {None};
+ if backend_kind!="fbdev"&&backend_kind!="snapshot" {return Err(format!("unknown backend: {backend_kind}").into())}
+ let width=if let Some(b)=&fbdev{b.width}else{val("--width","1024").parse::<usize>()?};
+ let height=if let Some(b)=&fbdev{b.height}else{val("--height","640").parse::<usize>()?};
+ let mut fb=Framebuffer::new(width,height);
+ let mut wm=WindowManager::new(height as i32);
+ let mut snapshot=SnapshotBackend{path:val("--out","desktop.ppm").to_owned(),format:val("--format","ppm").to_owned()};
+ let interactive=a.iter().any(|s|s=="--interactive");
+ let rx=if interactive{Some(input_thread())}else{None};
+ let evrx=if a.iter().any(|s|s=="--input-evdev"){Some(evdev_thread())}else{None};
+ let mut running=true;
+ while running {
+  if let Some(ch)=&rx { while let Ok(line)=ch.try_recv(){running=wm.command(&line);if !running{break}} }
+  if let Some(ch)=&evrx { while let Ok(event)=ch.try_recv(){match event{
+   PointerEvent::Move(dx,dy)=>wm.pointer_move(dx,dy,fb.w as i32,fb.h as i32),
+   PointerEvent::Button(down)=>wm.pointer_button(down),
+   PointerEvent::ToggleStart=>wm.start=!wm.start,
+   PointerEvent::Escape=>wm.start=false,
+   PointerEvent::Enter=>{let (x,y)=wm.cursor;wm.click(x,y);},
+  }} }
+  draw(&mut fb,&wm);
+  if let Some(device)=&mut fbdev {device.present(&fb)?;} else {snapshot.present(&fb)?;}
+  fb.damage.clear();
+  if !interactive {break}
+  thread::sleep(Duration::from_millis(33));
+ }
+ let label=if let Some(device)=&fbdev{device.label()}else{snapshot.label()};
+ println!("ui-compositor: rendered {}x{} framebuffer using {}",fb.w,fb.h,label);
+ Ok(())
+}
+#[cfg(not(target_os="linux"))]
+fn _linux_backend_not_available(){let _=c_int::default();}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rectangle_intersection_clips_to_overlap() {
+        let a = Rect { x: 2, y: 3, w: 10, h: 8 };
+        let b = Rect { x: 8, y: 0, w: 10, h: 7 };
+        assert_eq!(a.intersect(b), Some(Rect { x: 8, y: 3, w: 4, h: 4 }));
+        assert_eq!(a.intersect(Rect { x: 40, y: 40, w: 1, h: 1 }), None);
+    }
+
+    #[test]
+    fn alpha_blending_preserves_opaque_alpha() {
+        let mut fb = Framebuffer::new(320, 200);
+        fb.blend(0, 0, 0x80ff0000);
+        assert_eq!(fb.pixels[0], 0xff800000);
+    }
+
+    #[test]
+    fn window_manager_opens_start_menu_app() {
+        let mut wm = WindowManager::new(640);
+        wm.start = true;
+        wm.click(40, 640 - 350 + 80);
+        assert!(!wm.start);
+        assert_eq!(wm.windows.last().map(|w|w.title.as_str()), Some("FILE EXPLORER"));
+    }
+}
