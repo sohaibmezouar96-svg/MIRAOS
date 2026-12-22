@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07142c"/><stop offset=".55" stop-color="#123b68"/><stop offset="1" stop-color="#071a31"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#39c5e8" stop-opacity=".52"/><stop offset="1" stop-color="#39c5e8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ribbon"><stop stop-color="#36d1dc"/><stop offset=".5" stop-color="#5b8def"/><stop offset="1" stop-color="#9b6bdf"/></linearGradient>
+ </defs>
+ <rect width="1920" height="1080" fill="url(#bg)"/><circle cx="1420" cy="440" r="560" fill="url(#glow)"/>
+ <g fill="none" stroke="url(#ribbon)" stroke-width="34" opacity=".78"><path d="M940 760 C1080 180 1420 140 1590 350 S1660 770 1330 850 S890 700 1130 430 S1610 180 1810 460"/><path d="M1040 900 C1190 430 1400 340 1570 460" stroke-width="10" opacity=".55"/></g>
+ <g fill="#fff"><text x="150" y="450" font-family="Inter,DejaVu Sans,sans-serif" font-size="112" font-weight="700" letter-spacing="10">MIRAOS</text><text x="158" y="520" font-family="Inter,DejaVu Sans,sans-serif" font-size="28" letter-spacing="8" fill="#b9d9f5">YOUR SYSTEM. YOUR SPACE.</text></g>
+</svg>

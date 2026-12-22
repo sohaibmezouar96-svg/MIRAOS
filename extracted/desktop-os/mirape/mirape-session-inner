@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+
+export DESKTOP_SESSION=mirape
+export XDG_CURRENT_DESKTOP=Mirape
+
+if [ -z "${DISPLAY:-}" ]; then
+    echo "Mirape: DISPLAY is not set; refusing to start outside an X session." >&2
+    exit 1
+fi
+
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+LOG_DIR="$CACHE_HOME/miraos/logs"
+mkdir -p "$LOG_DIR"
+SESSION_LOG="$LOG_DIR/mirape-session.log"
+
+if ! command -v openbox >/dev/null 2>&1; then
+    echo "Mirape: Openbox is missing; the window manager cannot start." | tee -a "$SESSION_LOG" >&2
+    exit 1
+fi
+if [ ! -x /usr/bin/mirape-shell ]; then
+    echo "Mirape: /usr/bin/mirape-shell is missing or not executable." | tee -a "$SESSION_LOG" >&2
+    exit 1
+fi
+
+openbox --config-file /etc/mirape/rc.xml --sm-disable >>"$SESSION_LOG" 2>&1 &
+wm_pid=$!
+first_run_pid=""
+policykit_pid=""
+cleanup() {
+    if [ -n "$first_run_pid" ]; then kill "$first_run_pid" 2>/dev/null || true; fi
+    if [ -n "$policykit_pid" ]; then kill "$policykit_pid" 2>/dev/null || true; fi
+    kill "$wm_pid" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+sleep 1
+if ! kill -0 "$wm_pid" 2>/dev/null; then
+    echo "Mirape: Openbox exited during startup. Check $SESSION_LOG" | tee -a "$SESSION_LOG" >&2
+    exit 1
+fi
+
+if command -v lxqt-policykit-agent >/dev/null 2>&1; then
+    lxqt-policykit-agent >>"$SESSION_LOG" 2>&1 &
+    policykit_pid=$!
+fi
+
+# The onboarding dialog starts after the desktop is visible and is not allowed
+# to block the desktop session if it fails.
+(
+    sleep 5
+    if [ -x /usr/local/bin/mira-first-run ]; then
+        /usr/local/bin/mira-first-run
+    fi
+) >>"$SESSION_LOG" 2>&1 &
+first_run_pid=$!
+
+/usr/bin/mirape-shell >>"$SESSION_LOG" 2>&1

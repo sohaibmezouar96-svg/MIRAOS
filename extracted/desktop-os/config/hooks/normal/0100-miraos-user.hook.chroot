@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+# Create hardware-access groups in the immutable image. The live user itself
+# is created by live-config at boot, after the overlay filesystem is active.
+for group in video input audio plugdev netdev; do
+    if ! getent group "$group" >/dev/null 2>&1; then
+        groupadd --system "$group"
+    fi
+done
+
+install -d -m 0755 /etc/miraos /var/lib/miraos /usr/share/miraos /var/cache/miraos
+install -d -m 0755 /etc/live/config.conf.d
+
+# Rootless Podman/Distrobox subordinate ID ranges for the live username.
+# The user-setup live-config component creates 'mira' on every live boot.
+for file in /etc/subuid /etc/subgid; do
+    touch "$file"
+    if ! grep -q '^mira:' "$file"; then
+        printf 'mira:100000:65536\n' >>"$file"
+    fi
+done
+
+ln -sfn /usr/share/zoneinfo/Africa/Algiers /etc/localtime
+printf 'MIRAOS 0.4.2 (Debian GNU/Linux 13 trixie base)\n' >/etc/miraos-release
+printf 'MIRAOS 0.4.2\nKernel: \r\n' >/etc/issue
+printf 'en_US.UTF-8 UTF-8\nfr_FR.UTF-8 UTF-8\nar_DZ.UTF-8 UTF-8\n' >/etc/locale.gen
+locale-gen >/dev/null 2>&1 || true
+printf 'LANG=fr_FR.UTF-8\n' >/etc/default/locale
+
+systemctl set-default graphical.target
+systemctl enable lightdm.service

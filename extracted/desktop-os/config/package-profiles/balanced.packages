@@ -1,0 +1,13 @@
+# Daily-use software and the standard Wine runtime.
+mpv
+geany
+htop
+file-roller
+vlc
+libreoffice-writer
+libreoffice-calc
+wine
+wine64
+winetricks
+fonts-wine
+cabextract

@@ -1,0 +1,10 @@
+/target/
+/.build/
+/cache/
+/chroot/
+/binary/
+/dist/
+*.iso
+*.iso.sha256
+__pycache__/
+*.py[cod]

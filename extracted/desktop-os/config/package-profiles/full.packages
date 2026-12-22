@@ -1,0 +1,24 @@
+# Full desktop application set plus 32-bit Wine support (enabled by the chroot hook).
+mpv
+geany
+htop
+file-roller
+vlc
+libreoffice-writer
+libreoffice-calc
+wine
+wine64
+winetricks
+fonts-wine
+cabextract
+chromium
+audacity
+libreoffice-impress
+thunderbird
+gimp
+inkscape
+vim-gtk3
+gparted
+gnome-disk-utility
+transmission-gtk
+keepassxc

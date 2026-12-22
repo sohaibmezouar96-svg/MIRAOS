@@ -1,0 +1,45 @@
+# Mirape window decoration palette
+border.width: 1
+padding.width: 8
+padding.height: 6
+window.active.border.color: #31516c
+window.inactive.border.color: #26384d
+window.active.title.bg: Flat Solid
+window.active.title.bg.color: #14263c
+window.active.title.bg.colorTo: #14263c
+window.inactive.title.bg: Flat Solid
+window.inactive.title.bg.color: #172338
+window.inactive.title.bg.colorTo: #172338
+window.active.label.text.color: #f2f7ff
+window.inactive.label.text.color: #aab8ca
+window.active.button.unpressed.bg: Flat Solid
+window.active.button.unpressed.bg.color: #1d3a52
+window.active.button.unpressed.image.color: #d8e8f7
+window.active.button.hover.bg: Flat Solid
+window.active.button.hover.bg.color: #28647a
+window.active.button.hover.image.color: #ffffff
+window.active.button.pressed.bg: Flat Solid
+window.active.button.pressed.bg.color: #367c88
+window.active.button.pressed.image.color: #ffffff
+window.inactive.button.unpressed.bg: Flat Solid
+window.inactive.button.unpressed.bg.color: #203047
+window.inactive.button.unpressed.image.color: #91a2b8
+window.handle.bg: Flat Solid
+window.handle.bg.color: #14263c
+window.grip.bg: Flat Solid
+window.grip.bg.color: #223a52
+menu.border.color: #30465e
+menu.title.bg: Flat Solid
+menu.title.bg.color: #14263c
+menu.title.text.color: #f2f7ff
+menu.items.bg: Flat Solid
+menu.items.bg.color: #111d30
+menu.items.text.color: #dce8f5
+menu.items.active.bg: Flat Solid
+menu.items.active.bg.color: #245a70
+menu.items.active.text.color: #ffffff
+menu.separator.color: #2a3e55
+osd.border.color: #31516c
+osd.bg: Flat Solid
+osd.bg.color: #14263c
+osd.label.text.color: #f2f7ff

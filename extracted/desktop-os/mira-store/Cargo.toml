@@ -1,0 +1,10 @@
+[package]
+name = "mira-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mira-store"
+path = "src/main.rs"

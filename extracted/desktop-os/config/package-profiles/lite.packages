@@ -1,0 +1,6 @@
+# Lightweight optional applications for a low-memory target.
+zram-tools
+mpv
+geany
+htop
+file-roller

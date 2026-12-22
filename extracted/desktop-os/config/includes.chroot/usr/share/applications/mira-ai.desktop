@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MIRA AI
+GenericName=Local AI Assistant
+Comment=Optional free local AI assistant powered by Ollama
+Exec=xterm -T "MIRA AI" -e mira-ai chat
+Icon=preferences-desktop-assistive-technology
+Terminal=false
+Categories=Utility;Education;

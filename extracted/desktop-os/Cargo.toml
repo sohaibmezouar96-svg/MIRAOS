@@ -1,0 +1,9 @@
+[workspace]
+members = ["core-os", "ui-compositor", "pkg-manager", "mira-store", "mira-browser", "mira-ai"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+version = "0.4.2"

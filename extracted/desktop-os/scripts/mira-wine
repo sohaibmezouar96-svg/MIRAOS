@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+WINEPREFIX="${WINEPREFIX:-$HOME/.local/share/miraos/wine/default}"
+export WINEPREFIX
+
+usage() {
+  cat <<'HELP'
+MIRA Wine launcher
+  mira-wine --setup       Create or update the default 64-bit Wine prefix
+  mira-wine --winecfg     Open Wine configuration
+  mira-wine FILE.exe      Confirm and run a Windows executable
+
+The default prefix is per-user. Winetricks components and proprietary runtimes
+are not installed automatically; use winetricks only for software you trust.
+HELP
+}
+
+setup_prefix() {
+  command -v wineboot >/dev/null 2>&1 || { echo 'Wine is not installed.' >&2; exit 1; }
+  mkdir -p "$WINEPREFIX"
+  if [[ ! -f "$WINEPREFIX/system.reg" ]]; then
+    echo "Creating Wine prefix: $WINEPREFIX"
+    WINEARCH=win64 wineboot --init
+  else
+    wineboot --update
+  fi
+}
+
+case "${1:-}" in
+  --help|-h) usage; exit 0 ;;
+  --setup) setup_prefix; echo 'Wine prefix is ready.'; exit 0 ;;
+  --winecfg) setup_prefix; exec winecfg ;;
+esac
+
+[[ $# -ge 1 && -f "$1" ]] || { usage >&2; echo 'Executable file not found.' >&2; exit 2; }
+executable=$1
+shift
+[[ "$executable" == *.[eE][xX][eE] ]] || { echo 'Select a Windows .exe file.' >&2; exit 2; }
+command -v wine >/dev/null 2>&1 || {
+  echo 'Wine is not included in the Lite profile. Build a Balanced or Full image to enable Windows applications.' >&2
+  exit 1
+}
+
+if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+  zenity --question --title='Run Windows application' \
+    --text="Run $(basename "$executable") with Wine? Windows programs run with your user permissions and are not sandboxed." || exit 0
+else
+  read -r -p "Run $executable with Wine using your user permissions? [y/N] " answer
+  [[ "${answer,,}" == y || "${answer,,}" == yes ]] || exit 0
+fi
+
+setup_prefix
+exec wine "$executable" "$@"

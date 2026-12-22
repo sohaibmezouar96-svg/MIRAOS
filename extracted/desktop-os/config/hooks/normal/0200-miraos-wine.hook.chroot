@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+if ! command -v wine >/dev/null 2>&1; then
+    exit 0
+fi
+
+# Enable Debian's supported amd64/i386 Wine runtime from the pinned trixie snapshot.
+dpkg --add-architecture i386
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    wine32:i386 libwine:i386 libpulse0:i386 libasound2-plugins:i386
+
+update-desktop-database /usr/share/applications
+update-mime-database /usr/share/mime

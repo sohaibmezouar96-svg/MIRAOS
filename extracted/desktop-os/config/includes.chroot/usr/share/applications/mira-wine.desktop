@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Windows application (Wine)
+Comment=Run a Windows executable after confirmation
+Exec=/usr/local/bin/mira-wine %f
+Icon=wine
+Terminal=false
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;
+Categories=System;Emulator;
+StartupNotify=true

@@ -1,0 +1,5 @@
+name=hello
+version=1.0.0
+description=Small example package used to exercise the local package repository.
+depends=
+file=usr/share/miraos/hello.txt|da8980a825d534a051bfd6bfef3ba6fbb1b29d33d5d38db65f8bd4d2b11878d0|payload.txt

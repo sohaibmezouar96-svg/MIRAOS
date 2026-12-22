@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <resistance><strength>10</strength><screen_edge_strength>20</screen_edge_strength></resistance>
+  <focus><focusNew>yes</focusNew><followMouse>no</followMouse><focusLast>yes</focusLast><underMouse>no</underMouse><focusDelay>120</focusDelay><raiseOnFocus>yes</raiseOnFocus></focus>
+  <placement><policy>Smart</policy><center>yes</center><monitor>Mouse</monitor><primaryMonitor>1</primaryMonitor></placement>
+  <theme><name>Mirape</name><titleLayout>NLIMC</titleLayout><keepBorder>yes</keepBorder><animateIconify>no</animateIconify><font place="ActiveWindow"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font><font place="InactiveWindow"><name>DejaVu Sans</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font><font place="MenuHeader"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font><font place="MenuItem"><name>DejaVu Sans</name><size>10</size><weight>Normal</weight><slant>Normal</slant></font><font place="ActiveOnScreenDisplay"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font><font place="InactiveOnScreenDisplay"><name>DejaVu Sans</name><size>10</size><weight>Bold</weight><slant>Normal</slant></font></theme>
+  <desktops><number>1</number><firstdesk>1</firstdesk><names><name>Mirape</name></names><popupTime>0</popupTime></desktops>
+  <resize><drawContents>yes</drawContents><popupShow>Nonpixel</popupShow><popupPosition>Center</popupPosition><popupFixed>no</popupFixed></resize>
+  <dock><position>BottomRight</position><floatingX>0</floatingX><floatingY>0</floatingY><noStrut>yes</noStrut><stacking>Above</stacking><direction>Vertical</direction><autoHide>no</autoHide><hideDelay>300</hideDelay><showDelay>300</showDelay><moveButton>Middle</moveButton></dock>
+  <keyboard>
+    <keybind key="W-space"><action name="Execute"><command>/usr/bin/mirape-launcher</command></action></keybind>
+    <keybind key="W-e"><action name="Execute"><command>pcmanfm</command></action></keybind>
+    <keybind key="W-Return"><action name="Execute"><command>xterm</command></action></keybind>
+    <keybind key="W-r"><action name="Execute"><command>/usr/bin/mirape-launcher</command></action></keybind>
+    <keybind key="A-F4"><action name="Close"/></keybind>
+    <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
+    <keybind key="A-Tab"><action name="NextWindow"><dialog>yes</dialog></action></keybind>
+    <keybind key="C-A-Left"><action name="GoToDesktop"><to>left</to><wrap>yes</wrap></action></keybind>
+    <keybind key="C-A-Right"><action name="GoToDesktop"><to>right</to><wrap>yes</wrap></action></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Frame"><mousebind button="A-Left" action="Drag"><action name="Move"/></mousebind><mousebind button="A-Right" action="Drag"><action name="Resize"/></mousebind></context>
+  </mouse>
+  <applications><application class="*"><decor>yes</decor><focus>yes</focus></application></applications>
+</openbox_config>

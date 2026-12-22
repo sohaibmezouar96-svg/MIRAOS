@@ -1,0 +1,20 @@
+Browsers	firefox-esr	Firefox ESR	Mozilla Firefox Extended Support Release browser.	Balanced
+Browsers	chromium	Chromium	Open-source Chromium web browser.	Full
+Media	vlc	VLC media player	Play local and network audio and video.	Balanced
+Media	mpv	mpv media player	Lightweight command-line and desktop media player.	Lite
+Media	audacity	Audacity	Record and edit multitrack audio.	Full
+Office	libreoffice-writer	LibreOffice Writer	Create and edit text documents.	Balanced
+Office	libreoffice-calc	LibreOffice Calc	Create and edit spreadsheets.	Balanced
+Office	libreoffice-impress	LibreOffice Impress	Create and present slide decks.	Full
+Office	thunderbird	Thunderbird	Email, calendar, and contacts client.	Balanced
+Graphics	gimp	GIMP	Edit and compose raster images.	Full
+Graphics	inkscape	Inkscape	Create and edit vector graphics.	Full
+Development	geany	Geany	Lightweight code editor and IDE.	Lite
+Development	vim-gtk3	Vim GTK	Text editor with a graphical interface.	Lite
+Development	git	Git	Distributed version control system.	Lite
+System	htop	htop	Interactive process and resource monitor.	Lite
+System	gparted	GParted	Partition editor for storage devices.	Lite
+System	gnome-disk-utility	Disks	Inspect and manage storage devices.	Balanced
+System	file-roller	Archive Manager	Create and extract common archives.	Lite
+Network	transmission-gtk	Transmission	BitTorrent download client.	Lite
+Security	keepassxc	KeePassXC	Local password manager.	Balanced

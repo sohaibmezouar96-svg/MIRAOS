@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Mirape
+Comment=MIRAOS custom desktop shell
+Exec=/usr/bin/mirape-session
+Type=Application
+DesktopNames=Mirape

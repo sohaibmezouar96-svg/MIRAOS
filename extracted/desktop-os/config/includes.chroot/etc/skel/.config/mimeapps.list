@@ -1,0 +1,6 @@
+[Default Applications]
+text/html=mira-browser.desktop
+x-scheme-handler/http=mira-browser.desktop
+x-scheme-handler/https=mira-browser.desktop
+application/x-ms-dos-executable=mira-wine.desktop
+application/x-msdownload=mira-wine.desktop

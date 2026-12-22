@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MIRA Store
+GenericName=Software Center
+Comment=Discover and install sandboxed applications
+Exec=/usr/local/bin/mira-store-gui
+Icon=softwarecenter
+Terminal=false
+Categories=System;PackageManager;
